@@ -360,7 +360,7 @@ function filterInventory() {
   var count = document.getElementById('invCount');
   if (count) {
     count.textContent = shown === rows.length
-      ? rows.length + ' tests'
+      ? rows.length + ' executions'
       : shown + ' of ' + rows.length + (active ? ' · ' + active + ' filter' + (active === 1 ? '' : 's') : '');
   }
   var clear = document.getElementById('invClear');

@@ -115,16 +115,39 @@ export async function runIdpProbes(config, client) {
     out.push(
       finding({
         id: "IDP-CLIENT-AUTH",
-          fix: "idp-client-config",
-        title: "Unauthenticated token requests are compensated by PKCE",
-        observed: "The token endpoint accepts unauthenticated clients and PKCE is not advertised",
-        status: allowsNone && !s256 ? "fail" : "pass",
+        fix: "idp-client-config",
+        title: "Token requests are protected by client authentication or PKCE",
+        observed:
+          allowsNone && !s256
+            ? "The token endpoint accepts unauthenticated clients and PKCE is not advertised"
+            : "Whether token requests are protected could not be established from the discovery document",
+        // The same observable fact — whether S256 is advertised — decides this control and
+        // IDP-PKCE-SUPPORTED. Evaluating it twice let the report warn that PKCE was absent and,
+        // two rows later, pass a control whose title claimed PKCE compensated for something. A
+        // reader could see that contradiction without leaving the page. Where the document does
+        // not advertise PKCE at all, this control cannot claim it as a protection: the honest
+        // verdict is that the position is unknown.
+        status: allowsNone && !s256 ? "fail" : s256 ? "pass" : "warn",
+        warnKind: "inconclusive",
         severity: "high",
-        evidence: `token_endpoint_auth_methods_supported: ${authMethods.join(", ") || "(absent)"}\ncode_challenge_methods_supported: ${methods.join(", ") || "(absent)"}`,
+        evidence:
+          `token_endpoint_auth_methods_supported: ${authMethods.join(", ") || "(absent)"}\n` +
+          `code_challenge_methods_supported: ${methods.join(", ") || "(absent)"}\n` +
+          `Verdict basis: ${
+            allowsNone && !s256
+              ? "public clients are accepted and no S256 challenge is advertised"
+              : s256
+                ? allowsNone
+                  ? "public clients are accepted, and S256 PKCE is advertised to compensate"
+                  : "the token endpoint requires client authentication, with S256 PKCE also advertised"
+                : "the token endpoint requires client authentication, but the document does not advertise PKCE — the same absence IDP-PKCE-SUPPORTED reports, so this control does not claim PKCE as a compensation"
+          }`,
         remediation:
           allowsNone && !s256
             ? "The token endpoint accepts public clients while PKCE is unavailable, so an intercepted authorisation code can be redeemed by anyone. Require S256, or require client authentication."
-            : "",
+            : s256
+              ? ""
+              : "Client authentication is required, which is the protection this control credits — but PKCE cannot be confirmed from the discovery document. Check the app client directly: this control reports what the provider advertises, and IDP-AUTHORIZE-REQUEST reports what your application actually sends.",
       }),
     );
   }
@@ -158,8 +181,17 @@ export async function runIdpProbes(config, client) {
             id: "IDP-AUTHORIZE-REQUEST",
           fix: "idp-client-config",
             title: "The application requests an authorisation code with PKCE",
-            observed: !codeFlow ? `The application requests response_type=${responseType}, returning tokens in the URL` : "The authorisation request carries no S256 PKCE challenge",
-            status: codeFlow && pkce ? "pass" : "fail",
+            // Interpolating an absent value produced "requests response_type=, returning tokens
+            // in the URL" — a sentence asserting an implicit flow the evidence did not show.
+            observed:
+              responseType && responseType !== "code"
+                ? `The application requests response_type=${responseType}, returning tokens in the URL`
+                : responseType
+                  ? "The authorisation request carries no S256 PKCE challenge"
+                  : "The login redirect carried no response_type, so the flow could not be established from it",
+            // Nothing observed is not the same as the implicit flow observed.
+            status: codeFlow && pkce ? "pass" : responseType ? "fail" : "warn",
+            warnKind: "inconclusive",
             severity: "high",
             // The Location URL carries a state parameter and a challenge, neither secret, but
             // only the fields under test are quoted.
@@ -169,9 +201,11 @@ export async function runIdpProbes(config, client) {
             remediation:
               codeFlow && pkce
                 ? ""
-                : !codeFlow
-                  ? "Switch the client to the authorisation-code flow. response_type=token returns the access token in the URL fragment, where it is exposed to history, extensions and referrers."
-                  : "Send code_challenge with code_challenge_method=S256. Without it an intercepted authorisation code can be redeemed by whoever intercepted it.",
+                : !responseType
+                  ? "The login URL did not redirect with an authorisation request, so this says nothing about the flow. Point config.idp.loginUrl at the path that redirects into the provider — a route that renders a page instead needs a browser to test."
+                  : !codeFlow
+                    ? "Switch the client to the authorisation-code flow. response_type=token returns the access token in the URL fragment, where it is exposed to history, extensions and referrers."
+                    : "Send code_challenge with code_challenge_method=S256. Without it an intercepted authorisation code can be redeemed by whoever intercepted it.",
           }),
         );
       }

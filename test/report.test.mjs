@@ -711,3 +711,53 @@ test("a superseded control that fails still fails, even when its replacement pas
   assert.equal(merged.status, "fail");
   assert.equal(merged.inconsistent, true);
 });
+
+// ── Interpretive integrity: what a number and a sentence claim ──────
+test("the executive narrative never renders a clause with no subject", () => {
+  // A custom-probe finding with no `observed`, whose ID the catalogue does not know, left the
+  // sentence a decision-maker reads first ending "most seriously, ."
+  const bare = finding({ id: "ACME-UNKNOWN-CONTROL", title: "Something holds", status: "fail", severity: "critical", evidence: "e", remediation: "r", category: "Authorization — API", domain: "Authorization" });
+  const model = buildModel(new Map([["authenticated", profileRun("authenticated", [bare])]]), {});
+  assert.ok(!/most seriously,\s*[.<]/.test(model.execSynopsis), "a clause with no subject is dropped, not rendered blank");
+  assert.match(model.execSynopsis, /Deployment should be blocked/);
+
+  // With something to say, it says it.
+  const described = finding({ id: "API-CROSS-USER", title: "Cross-user", status: "fail", severity: "critical", evidence: "e", remediation: "r", observed: "Identity B can read identity A's record", category: "Authorization — API", domain: "Authorization" });
+  const withLead = buildModel(new Map([["authenticated", profileRun("authenticated", [described])]]), {});
+  assert.match(withLead.execSynopsis, /most seriously, identity b can read/i);
+});
+
+test("dashboard counts and workstreams are per control, with executions as supporting evidence", () => {
+  const fail = (id) => finding({ id, title: `${id} holds`, status: "fail", severity: "critical", evidence: "e", remediation: "r", observed: `${id} broke`, category: "Identity Spoofing", domain: "Identity Binding" });
+  const run = (profile) => profileRun(profile, [fail("GQL-USERID-SPOOF"), fail("AGENTCORE-IDENTITY-SPOOF")]);
+  const reports = new Map([["passive", run("passive")], ["authenticated", run("authenticated")], ["agent", run("agent")]]);
+  const model = buildModel(reports, {});
+
+  // "17 production blockers" was read as 17 distinct vulnerabilities when it meant 7 controls
+  // failing across 3 profiles. The headline is the count of distinct problems.
+  assert.deepEqual(model.blockerCounts, { controls: 2, executions: 6 });
+  const html = buildReport(reports, {});
+  assert.match(html, /impact-count[^>]*>2<\/div><div class="impact-label">Production Blockers/);
+  assert.match(html, /6 failed executions/);
+
+  // A workstream is a backlog: one control failing in three profiles is one piece of work.
+  // Counted on the ID chip, since the row also carries the control's title.
+  assert.equal((model.workstreamRows.match(/<code>GQL-USERID-SPOOF<\/code>/g) ?? []).length, 1);
+  // And where it failed is diagnostic — all three profiles means it is not environment-specific.
+  assert.match(model.workstreamRows, /failed in passive, authenticated, agent/);
+});
+
+test("the report uses one word per unit and retires the ambiguous one", () => {
+  const html = buildReport(
+    new Map([
+      ["passive", profileRun("passive", [control("WEB-CLICKJACKING", "pass", "medium", "Clickjacking", "Infrastructure")])],
+      ["authenticated", profileRun("authenticated", [control("WEB-CLICKJACKING", "pass", "medium", "Clickjacking", "Infrastructure")])],
+    ]),
+    {},
+  );
+  // Findings renders controls; the inventory lists executions. The same integer meaning
+  // different things under the same word was the complaint.
+  assert.match(html, /1 controls<\/span>/);
+  assert.match(html, /2 executions<\/span>/);
+  assert.ok(!/\d+ tests<\/span>/.test(html), '"tests" is ambiguous between the two units and is retired');
+});

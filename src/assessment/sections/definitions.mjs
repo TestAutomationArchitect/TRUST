@@ -35,7 +35,7 @@ export function renderDefinitions(model) {
   const scoring = group("Posture Score", [
     [
       "Composite (0–100)",
-      "Weighted pass rate across all domains: <code>score = Σ(weight × outcome) ÷ Σ(weight) × 100</code>, where outcome is 1 for pass, 0.5 for warn and 0 for fail. Skipped tests are excluded from both numerator and denominator, so an unvalidated control can never inflate the score." +
+      "Weighted pass rate across all domains: <code>score = Σ(weight × outcome) ÷ Σ(weight) × 100</code>, where outcome is 1 for pass, 0.5 for warn and 0 for fail. Skipped controls are excluded from both numerator and denominator, so an unvalidated control can never inflate the score." +
         '<div class="score-scale"><span class="sev-critical">Critical 10</span><span class="sev-high">High 5</span><span class="sev-med">Medium 3</span><span class="sev-low">Low 1</span><span class="sev-info">Info 0.5</span></div>',
     ],
     ["Domain Score", "The same formula applied per domain. Domains are ordered worst-first, because a strong composite hides a weak area."],
@@ -129,7 +129,7 @@ export function renderDefinitions(model) {
       `HTTPS-only, host allowlist, ${esc(safety.maxRequests ?? "n/a")}-request cap, ${esc(safety.minimumDelayMs ?? "n/a")}ms delay floor, ${esc(safety.requestTimeoutMs ?? "n/a")}ms timeout, manual redirect handling, production block, and writes and agent invocations off by default.`,
     ],
     ["Evidence Standard", "Every finding carries Purpose (why it matters), Evidence (what was observed) and Remediation (how to fix it). No finding without proof."],
-    ["Canary Technique", "Injection and leak tests plant a unique marker and assert on its absence in the response, so no interpretation is required."],
+    ["Canary Technique", "Injection and leak probes plant a unique marker and assert on its absence in the response, so no interpretation is required."],
     ["Redaction", "JWTs, bearer tokens, cloud keys, connection strings, signed-URL signatures and key/value secrets are stripped from evidence before it reaches disk."],
     ["Scope Boundary", "Client-perspective trust-boundary testing. Server-side code review, infrastructure scanning and dependency auditing are out of scope."],
   ]);

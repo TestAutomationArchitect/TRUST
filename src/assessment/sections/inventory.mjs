@@ -38,7 +38,7 @@ export function renderInventory(model) {
   return sectionCard({
     id: "section-inventory",
     title: `Complete Test Inventory`,
-    badge: `${inventoryFacets.statuses.map((s) => `<span class="sc-chip sc-chip-${s.value === "fail" ? "bad" : s.value === "warn" ? "warn" : s.value === "pass" ? "ready" : ""}">${s.count} ${s.value}</span>`).join("")}<span class="sc-chip">${allFindings.length} total</span>`,
+    badge: `${inventoryFacets.statuses.map((s) => `<span class="sc-chip sc-chip-${s.value === "fail" ? "bad" : s.value === "warn" ? "warn" : s.value === "pass" ? "ready" : ""}">${s.count} ${s.value}</span>`).join("")}<span class="sc-chip">${allFindings.length} executions</span>`,
     open: false,
     body: `<div class="table-card">
 <div class="inv-toolbar">
@@ -72,7 +72,7 @@ ${options(tags ?? [], {}, { all: "All tags", combined: { label: "OWASP API Top 1
   </div>
   <div class="inv-field inv-field-actions">
     <button class="inv-clear" id="invClear" onclick="clearInventoryFilters()" disabled>Clear filters</button>
-    <span class="inv-count" id="invCount">${allFindings.length} tests</span>
+    <span class="inv-count" id="invCount">${allFindings.length} executions</span>
   </div>
 </div>
 <div class="table-wrap">
@@ -82,7 +82,7 @@ ${options(tags ?? [], {}, { all: "All tags", combined: { label: "OWASP API Top 1
 ${inventoryRows}
   </tbody>
   <tbody id="invEmpty" hidden>
-    <tr><td colspan="6" class="inv-empty">No tests match these filters. <button class="inv-clear inv-clear-inline" onclick="clearInventoryFilters()">Clear filters</button></td></tr>
+    <tr><td colspan="6" class="inv-empty">No executions match these filters. <button class="inv-clear inv-clear-inline" onclick="clearInventoryFilters()">Clear filters</button></td></tr>
   </tbody>
 </table>
 </div></div>`,

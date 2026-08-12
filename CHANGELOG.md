@@ -4,6 +4,39 @@ All notable changes are documented here. This project follows the semver contrac
 [README](README.md#versioning) — note that finding IDs and severities are part of the public
 API, and any change to a verdict is called out under **Verdict changes**.
 
+## [1.6.4] — 2026-08-11
+
+Interpretive integrity: six defects in what the report's numbers and sentences claim. Every one
+was reproduced against the code before it was fixed, and none changes a verdict — they change
+what a reader is told a verdict means.
+
+### Fixed
+
+- **The executive narrative rendered a blank clause.** A blocker whose probe supplied no
+  `observed`, and whose ID the catalogue does not know, produced "*…most seriously, .*" in the
+  sentence a decision-maker reads first. A clause with no subject is now dropped rather than
+  emitted empty.
+- **"Production blockers" counted executions, not distinct problems.** A control failing in three
+  profiles was counted three times, so seven unique failures read as seventeen vulnerabilities.
+  Every dashboard tile now counts controls, with the execution count beneath it as evidence of
+  how widely each one failed: **7** production blockers, *17 failed executions*.
+- **Remediation workstreams listed the same control once per profile.** A backlog is a list of
+  work, and one control failing in three profiles is one fix. Workstreams are built from
+  controls, annotated with the profiles each failed in — which is the more useful signal, since a
+  control that failed in all three is not environment-specific.
+- **Two authentication controls contradicted each other about PKCE.** `IDP-CLIENT-AUTH` passed
+  with a title claiming compensation by PKCE while `IDP-PKCE-SUPPORTED` warned, from the same
+  discovery document, that PKCE was absent. Both now read one PKCE fact: where the document does
+  not advertise it, the control reports that the position is unknown rather than claiming a
+  protection it cannot see. Its title no longer asserts the compensation either.
+- **`IDP-AUTHORIZE-REQUEST` asserted a flow it had not observed.** An absent `response_type`
+  interpolated into "The application requests `response_type=`, returning tokens in the URL" — a
+  sentence describing an implicit flow the evidence did not show. An absent value is now reported
+  as a redirect that did not establish the flow, and warns rather than fails.
+- **"Tests" is retired from the report.** It was ambiguous between the two units and was used for
+  both. Findings counts **controls**, because it renders one card per control; the inventory
+  counts **executions**, because it lists one row per execution.
+
 ## [1.6.3] — 2026-08-06
 
 A cross-service token control, and two defects found in a second live run, both of the same shape as the one 1.6.2 fixed: a probe

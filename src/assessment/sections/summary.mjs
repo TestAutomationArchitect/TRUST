@@ -10,7 +10,7 @@
 import { esc } from "../html.mjs";
 
 export function renderSummary(model) {
-  const { fails, warns, passes, overallScore, hasCriticalFail, hasHighFail, hasMediumFail, readiness, readinessLabel, execSynopsis, rootCauseRows, trustVerifiedItems, domainScores, coverage, postureLabel, attackPathRows } = model;
+  const { fails, warns, passes, displayFindings, displayFails, displayWarns, blockerCounts, overallScore, hasCriticalFail, hasHighFail, hasMediumFail, readiness, readinessLabel, execSynopsis, rootCauseRows, trustVerifiedItems, domainScores, coverage, postureLabel, attackPathRows } = model;
   return `<section class="section dashboard" id="section-summary">
   <div class="dashboard-head">
     <h2 class="dashboard-title">Security Trust Assessment</h2>
@@ -41,10 +41,10 @@ ${[...domainScores.entries()]
 </div>
 
 <div class="impact-summary">
-  <div class="impact-tile" data-tip="Critical or High severity failures — must fix before production"><div class="impact-count" style="color:var(--bad)">${fails.filter((f) => f.severity === "critical" || f.severity === "high").length}</div><div class="impact-label">Production Blockers</div></div>
-  <div class="impact-tile" data-tip="Medium severity failures and warnings — next sprint"><div class="impact-count" style="color:var(--warn)">${fails.filter((f) => f.severity === "medium").length + warns.length}</div><div class="impact-label">High Priority</div></div>
-  <div class="impact-tile" data-tip="Low/info severity — best-practice hardening"><div class="impact-count" style="color:var(--muted)">${fails.filter((f) => f.severity === "low" || f.severity === "info").length}</div><div class="impact-label">Configuration Improvements</div></div>
-  <div class="impact-tile" data-tip="Security controls confirmed working"><div class="impact-count" style="color:var(--ok)">${passes.length}</div><div class="impact-label">Controls Validated</div></div>
+  <div class="impact-tile" data-tip="Critical or High severity failures — must fix before production"><div class="impact-count" style="color:var(--bad)">${blockerCounts.controls}</div><div class="impact-label">Production Blockers${blockerCounts.executions > blockerCounts.controls ? `<br/><span style="font-weight:400">${blockerCounts.executions} failed executions</span>` : ""}</div></div>
+  <div class="impact-tile" data-tip="Medium severity failures and warnings — next sprint"><div class="impact-count" style="color:var(--warn)">${displayFails.filter((f) => f.severity === "medium").length + displayWarns.length}</div><div class="impact-label">High Priority</div></div>
+  <div class="impact-tile" data-tip="Low/info severity — best-practice hardening"><div class="impact-count" style="color:var(--muted)">${displayFails.filter((f) => f.severity === "low" || f.severity === "info").length}</div><div class="impact-label">Configuration Improvements</div></div>
+  <div class="impact-tile" data-tip="Security controls confirmed working"><div class="impact-count" style="color:var(--ok)">${displayFindings.filter((f) => f.status === "pass").length}</div><div class="impact-label">Controls Validated</div></div>
   <div class="impact-tile" data-tip="Assessed / applicable controls. Skipped and never-run controls are excluded from the score, so coverage must be read alongside it."><div class="impact-count" style="color:${coverage.percent >= 80 ? "var(--ok)" : coverage.percent >= 50 ? "var(--warn)" : "var(--bad)"}">${coverage.percent}%</div><div class="impact-label">Coverage — ${coverage.assessed} of ${coverage.applicable}</div></div>
 </div>
 

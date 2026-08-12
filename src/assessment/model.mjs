@@ -163,6 +163,14 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
 
   const { domains: domainScores, overall: overallScore } = computeScores(allFindings);
 
+  // KI-002: an integer labelled "production blockers" is read as a count of distinct problems.
+  // Counting executions made one control failing in three profiles read as three vulnerabilities.
+  // Counts and workstreams are per control; the execution count travels beside them as evidence
+  // of how widely each one failed.
+  const uniqueBlockerControls = displayFindings.filter((f) => f.status === "fail" && (f.severity === "critical" || f.severity === "high"));
+  const blockerExecutions = executions.filter((f) => f.status === "fail" && (f.severity === "critical" || f.severity === "high"));
+  const blockerCounts = { controls: uniqueBlockerControls.length, executions: blockerExecutions.length };
+
   const hasCriticalFail = fails.some((f) => f.severity === "critical");
   const hasHighFail = fails.some((f) => f.severity === "high");
   const hasMediumFail = fails.some((f) => f.severity === "medium");
@@ -272,9 +280,15 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
     // The decision, and what it rests on.
     if (readiness === "not-ready") {
       const lead = worstIn(blockers);
+      // A probe that supplied no `observed`, and an ID the catalogue does not know, leave this
+      // clause with nothing to say — and it was rendering "most seriously, ." in the sentence a
+      // decision-maker reads first. A clause with no subject is dropped, not emitted blank.
+      const worst = String(lead?.observed || metaOf(lead ?? {}).purpose || lead?.title || "").trim();
+      const uniqueBlockers = new Set(blockers.map((f) => f.id)).size;
       sentences.push(
-        `<strong>Deployment should be blocked.</strong> ${blockers.length} production blocker${blockers.length === 1 ? "" : "s"} ` +
-          `across ${listOf(blockerDomains.map(esc))} — most seriously, ${esc((lead.observed || metaOf(lead).purpose).replace(/[.]$/, "").toLowerCase())}.`,
+        `<strong>Deployment should be blocked.</strong> ${uniqueBlockers} production blocker${uniqueBlockers === 1 ? "" : "s"} ` +
+          `across ${listOf(blockerDomains.map(esc))}` +
+          (worst ? ` — most seriously, ${esc(worst.replace(/[.]$/, "").toLowerCase())}.` : "."),
       );
     } else if (readiness === "caution") {
       sentences.push(
@@ -460,8 +474,12 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
     Infrastructure: "Platform and transport hardening",
     Platform: "Platform controls",
   };
+  // KI-003: a workstream is a backlog. One control failing in three profiles is one piece of
+  // work, and listing it three times reads as three fixes. Built from controls; the profiles it
+  // failed in are diagnostic — a control that failed in all three is not environment-specific —
+  // so they are annotated rather than multiplied.
   const workstreamMap = new Map();
-  for (const f of [...fails, ...warns]) {
+  for (const f of [...displayFails, ...displayWarns]) {
     const domain = domainOf(f);
     if (!workstreamMap.has(domain)) workstreamMap.set(domain, []);
     workstreamMap.get(domain).push(f);
@@ -488,7 +506,15 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
         `<td><strong>${esc(w.name)}</strong><div class="ws-meta">${esc(w.domain)} · owners: ${esc([...new Set(w.items.map((f) => ownerFor(f, domainOf(f))))].join(", "))}` +
         `${w.inPath.length ? ` · on ${w.inPath.length} attack path${w.inPath.length > 1 ? "s" : ""}` : ""}</div></td>` +
         `<td>${w.items.length}<div class="ws-meta">${w.items.map((f) => `<code>${esc(f.id)}</code>`).join(" ")}</div></td>` +
-        `<td class="ws-criteria">${w.items.map((f) => `<span class="ws-crit">${esc(f.title)}</span>`).join("")}</td></tr>`,
+        `<td class="ws-criteria">${w.items
+          .map((f) => {
+            // "Failed in all three profiles" tells a developer this is not environment-specific,
+            // which is the signal the duplicated rows were accidentally carrying.
+            const ran = f.profiles ?? [f.profile].filter(Boolean);
+            const where = ran.length > 1 ? `<div class="ws-meta">failed in ${esc(ran.join(", "))} (${ran.length}/${ran.length} profiles run)</div>` : "";
+            return `<span class="ws-crit">${esc(f.title)}${where}</span>`;
+          })
+          .join("")}</td></tr>`,
     )
     .join("\n");
 
@@ -758,6 +784,7 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
       catalogSize: first.catalogSize ?? null,
       credentials: first.credentials ?? [],
     },
+    blockerCounts,
     unitCounts,
     executions,
     controls,
@@ -770,6 +797,9 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
       )
       .join("\n"),
     displayFindings,
+    displayFails,
+    displayWarns,
+    displaySkips,
     remediationGroups,
     profileRows,
     profileScopeRows,
