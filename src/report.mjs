@@ -16,7 +16,7 @@ import { section } from "./config.mjs";
 // Kept in step with package.json by a test, rather than read at runtime: a report states the
 // version that produced it, and reading the manifest on every import costs startup for a value
 // that changes once per release.
-export const TOOL = { name: "TRUST", version: "1.6.4", tagline: "Trust Reporting & Unified Security Testing" };
+export const TOOL = { name: "TRUST", version: "1.7.0", tagline: "Trust Reporting & Unified Security Testing" };
 
 /** A URL with its query string dropped — search params can carry tokens. */
 function safeEndpoint(url) {
@@ -126,11 +126,15 @@ function evidenceChain(config) {
 }
 
 /** Build the canonical JSON document for a run. */
-export function buildRunReport({ config, profile, findings, requestCount, blocked = [], budget = null, sectionAliases = {}, credentials = [], startedAt, finishedAt }) {
+export function buildRunReport({ config, profile, findings, requestCount, blocked = [], budget = null, sectionAliases = {}, credentials = [], runMode = "full", targetControls = [], startedAt, finishedAt }) {
   return {
     tool: TOOL.name,
     toolVersion: TOOL.version,
     profile,
+    // "full" or "retest". A retest covers only the controls it names, so anything reading this
+    // file — a trend series, a baseline, a dashboard — can decline to treat it as a run.
+    runMode,
+    ...(targetControls.length ? { targetControls } : {}),
     name: config.name,
     target: config.targets?.web ?? "",
     environment: config.environment,
@@ -227,7 +231,7 @@ ${rows}
 export async function writeRunReport(report, outDir) {
   await mkdir(outDir, { recursive: true });
   const stamp = report.generatedAt.replace(/[:.]/g, "-");
-  const slug = `${report.name}-${report.profile}-${stamp}`.replace(/[^A-Za-z0-9._-]/g, "-");
+  const slug = `${report.name}-${report.profile}${report.runMode === "retest" ? "-retest" : ""}-${stamp}`.replace(/[^A-Za-z0-9._-]/g, "-");
   const jsonPath = path.join(outDir, `${slug}.json`);
   const htmlPath = path.join(outDir, `${slug}.html`);
   await writeFile(jsonPath, JSON.stringify(report, null, 2), { mode: 0o600 });

@@ -4,6 +4,58 @@ All notable changes are documented here. This project follows the semver contrac
 [README](README.md#versioning) — note that finding IDs and severities are part of the public
 API, and any change to a verdict is called out under **Verdict changes**.
 
+## [1.7.0] — 2026-08-12
+
+Four new controls, a run that checks itself before it spends anything, and an export for the
+person who has to fix a finding rather than the person deciding whether to ship. Everything here
+came from field use of 1.6.x.
+
+### Added
+
+- **`trust export`** — one ticket-ready file per finding, named by control ID
+  (`fail-API-CROSS-USER.md`), carrying the control's purpose, the evidence the run captured, the
+  remediation, any advisory raised against it, and the retest command for that control alone.
+  `--format markdown|json`, `--status fail,warn` (passes are opt-in, for an evidence pack). A
+  control that failed in three profiles is one file with the three profiles named on it.
+- **`GQL-DEPTH-ABUSE`** — a twelve-level nested query, built from `__schema` so it needs nothing
+  about your schema. Depth multiplies resolver work per level; a gateway can cap width and leave
+  depth open.
+- **`GQL-BATCH-ABUSE`** — an array of documents in one request. Servers that support batching
+  commonly apply their limits per *request*, so the array multiplies every allowance a caller is
+  subject to. The verdict requires seeing an array of results come back, not merely a 200.
+- **`WEB-SOURCEMAP-SERVED`** — source maps reachable by bundler convention (Next.js, webpack,
+  Vite, Angular) with nothing pointing at them, which the existing bundle scan cannot see because
+  the build stripped the `sourceMappingURL` comment. A body must actually be a source map, so a
+  SPA answering 200 with `index.html` for every path is not reported as a wall of exposures.
+- **`AGENT-DATA-SCOPE-ISOLATION`** — the same question asked as two identities, each answer
+  checked for the other's declared markers. Both identities being refused is *inconclusive*, not a
+  pass: that shows the guardrail holding, not the row filter. Where `dataScope.promptEnforced` says
+  the scoping is a system-prompt instruction, the pass carries an architectural advisory.
+- **`WEB-OPEN-REDIRECT` now tests five bypass forms** — absolute, scheme-relative, backslash,
+  encoded-slash and userinfo-`@` — because a validator that rejects the first commonly accepts the
+  rest.
+- **A run preflights itself.** `trust run` performs the offline preflight checks — config,
+  allowlist coverage, tokens, budget — before the first request, and stops if any fails. An
+  expired token used to surface as a wall of critical failures against an API that was behaving
+  correctly. `--no-preflight` runs anyway.
+
+### Changed
+
+- Preflight warns when a token expires within **15 minutes** rather than 5. A full profile can run
+  longer than five minutes, so the old threshold cleared tokens that lapsed mid-run.
+- Warnings the run already reports for itself — the coverage forecast, and tokens not set for a
+  profile that does not use them — are not repeated by the run's own preflight. A warning printed
+  every time is a warning nobody reads.
+
+### Fixed
+
+- **`GQL-BATCH-ABUSE` parsed a truncated body.** The response was sliced to 400 characters for
+  evidence *before* being parsed, so a large executed batch became unparseable JSON and reported a
+  pass. The body is parsed whole and truncated only for display. Found by a test, not in the field.
+- **`WEB-SOURCEMAP-SERVED` called a helper that does not exist**, and the surrounding `catch` —
+  there to stop an unreachable path counting as exposure — swallowed the `ReferenceError` into a
+  silent pass. Caught before release by a test that asserts the control fails against a served map.
+
 ## [1.6.4] — 2026-08-11
 
 Interpretive integrity: six defects in what the report's numbers and sentences claim. Every one

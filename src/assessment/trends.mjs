@@ -111,10 +111,30 @@ export async function appendTrend(dir, entry) {
  * Returns null when there is no history yet — a first run has no trend, and inventing one
  * would be worse than showing nothing.
  */
+/** Do these two runs measure the same thing? Config, catalogue, scoring unit and profile set. */
+function comparableWith(current) {
+  return (candidate) =>
+    candidate.configHash === current.configHash &&
+    candidate.catalogHash === current.catalogHash &&
+    (candidate.scoringUnit ?? "execution") === (current.scoringUnit ?? "execution") &&
+    String(candidate.profiles) === String(current.profiles);
+}
+
 export function deltaAgainstPrevious(history, current) {
   const earlier = history.runs.filter((r) => r.runId !== current.runId);
   if (earlier.length === 0) return null;
-  const previous = earlier[earlier.length - 1];
+
+  // Compare against the last run that measured the same thing, not simply the last run.
+  //
+  // Running three profiles separately after a single `all` run changes how many times each
+  // control executes, which under execution-weighted scoring changes every number — a domain
+  // reads 25% where it read 50%, with nothing about the target having moved. Showing that as a
+  // delta produces an alarming red figure that has to be explained away before the report can
+  // be shared, which is the definition of noise. The last comparable run is the honest
+  // comparison; where none exists, saying so beats inventing one.
+  const lastComparable = [...earlier].reverse().find(comparableWith(current));
+  const previous = lastComparable ?? earlier[earlier.length - 1];
+
 
   const nowFailing = new Set(current.failingIds);
   const wasFailing = new Set(previous.failingIds ?? []);
@@ -124,7 +144,7 @@ export function deltaAgainstPrevious(history, current) {
 
   // A changed config, catalogue or scoring unit makes the two runs measure different things.
   const sameUnit = (previous.scoringUnit ?? "execution") === (current.scoringUnit ?? "execution");
-  const comparable = previous.configHash === current.configHash && previous.catalogHash === current.catalogHash && sameUnit;
+  const comparable = Boolean(lastComparable);
   const caveats = [];
   if (previous.configHash !== current.configHash) caveats.push("the configuration changed between runs");
   if (previous.catalogHash !== current.catalogHash) caveats.push("the control catalogue changed between runs");
@@ -132,6 +152,11 @@ export function deltaAgainstPrevious(history, current) {
   // is the most misleading delta this report could show if it went unsaid.
   if (!sameUnit) caveats.push(`the scoring unit changed (${previous.scoringUnit ?? "execution"} → ${current.scoringUnit ?? "execution"}), so the score movement reflects the change of unit, not the target`);
   if (String(previous.profiles) !== String(current.profiles)) caveats.push(`different profiles ran (${previous.profiles.join(", ")} → ${current.profiles.join(", ")})`);
+  if (lastComparable && earlier[earlier.length - 1] !== lastComparable) {
+    caveats.push(
+      `compared against ${lastComparable.at?.slice(0, 10) ?? "the last comparable run"} rather than the run immediately before it, which measured something else (${earlier[earlier.length - 1].profiles.join(", ")})`,
+    );
+  }
 
   // ── Why the score moved ───────────────────────────────────────────
   // A bare "▲1" invites the reading that something improved. It might equally mean three new
@@ -187,6 +212,10 @@ export function deltaAgainstPrevious(history, current) {
   return {
     previous,
     comparable,
+    // Where the immediately preceding run measured something else, the section says which run
+    // this is actually compared against rather than quietly using it.
+    comparedAgainst: previous.at ?? null,
+    skippedRun: lastComparable && earlier[earlier.length - 1] !== lastComparable ? earlier[earlier.length - 1].at ?? null : null,
     caveats,
     attribution,
     scoreDelta: current.score - previous.score,

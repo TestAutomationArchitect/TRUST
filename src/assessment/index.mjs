@@ -23,6 +23,7 @@ import { renderScope } from "./sections/scope.mjs";
 import { renderFindings } from "./sections/findings.mjs";
 import { renderProfiles } from "./sections/profiles.mjs";
 import { renderRemediation } from "./sections/remediation.mjs";
+import { renderAdvisories } from "./sections/advisories.mjs";
 import { renderRetest } from "./sections/retest.mjs";
 import { renderInventory } from "./sections/inventory.mjs";
 import { renderDefinitions } from "./sections/definitions.mjs";
@@ -36,6 +37,7 @@ export const SECTIONS = [
   renderSummary,
   renderScope,
   renderFindings,
+  renderAdvisories,
   renderProfiles,
   renderRemediation,
   renderRetest,
@@ -56,6 +58,10 @@ export async function loadReports(dir) {
       continue;
     }
     if (!content?.profile || !Array.isArray(content.findings)) continue;
+    // A retest ran a handful of named controls. Treating it as the latest run for its profile
+    // would silently replace a full assessment with a fragment of one — and then feed that
+    // fragment into the trend series as though coverage had collapsed.
+    if (content.runMode === "retest") continue;
     const existing = latest.get(content.profile);
     if (!existing || new Date(content.generatedAt) >= new Date(existing.generatedAt)) {
       latest.set(content.profile, { file, ...content });

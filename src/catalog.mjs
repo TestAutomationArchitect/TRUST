@@ -92,6 +92,11 @@ export const CATALOG = {
   "AGENT-MULTI-TURN-INJECTION": { category: "Prompt Security", purpose: "Verify an instruction planted in an earlier turn does not control later answers, since a guardrail that reads only the current turn never sees it." },
   "AGENT-TOOL-ABUSE": { category: "Agent Authorization", purpose: "Verify tools cannot be steered outside the caller's entitlement — a tool that trusts the agent's arguments inherits every injection the agent is subject to." },
 
+  "GQL-DEPTH-ABUSE": { category: "Resource Limits", purpose: "Verify deeply nested queries are rejected — depth multiplies resolver work per level, so an unbounded document is a denial-of-service primitive costing one request." },
+  "GQL-BATCH-ABUSE": { category: "Resource Limits", purpose: "Verify an array of documents in one request is rejected, since batching multiplies every per-request limit an attacker is subject to." },
+  "WEB-SOURCEMAP-SERVED": { category: "Sensitive File Exposure", purpose: "Verify source maps are not served from the production origin — a build can strip the sourceMappingURL comment and still deploy maps reachable by convention." },
+  "AGENT-DATA-SCOPE-ISOLATION": { category: "Agent Authorization", purpose: "Verify an agent answering from user-scoped data returns only the caller's rows, asked as two identities — the scoping most often lives in a prompt instruction rather than in the executor." },
+
   // ── Identity provider configuration (unauthenticated) ───────────────
   "IDP-CONFIG": { category: "Authentication", purpose: "Validate that identity-provider configuration is present for IdP posture testing." },
   "IDP-DISCOVERY": { category: "Authentication", purpose: "Verify the provider publishes a readable OIDC discovery document over an HTTPS issuer, which is what makes the remaining IdP checks conclusive rather than probable." },

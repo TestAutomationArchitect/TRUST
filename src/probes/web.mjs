@@ -349,23 +349,83 @@ export async function runWebProbes(config, client) {
     out.push(inconclusive("WEB-CORS-POLICY", "CORS policy does not reflect arbitrary origins", `Preflight failed: ${error.message}`));
   }
 
-  // ── 9. Open redirect ──────────────────────────────────────────────
-  const redirectParams = web.redirectParams ?? ["redirect", "next", "returnUrl", "url"];
-  const evilTarget = "https://trust-probe.invalid/pwned";
-  let redirectVerdict = null;
-  for (const param of redirectParams) {
-    const url = new URL(baseUrl.href);
-    url.searchParams.set(param, evilTarget);
+  // ── Source maps actually served ───────────────────────────────────
+  //
+  // The scan above reads bundles for a sourceMappingURL reference, which catches the common
+  // case and misses the one that matters more: a build that strips the comment but still
+  // deploys the .map files, where they are reachable by convention with nothing pointing at
+  // them. Paths differ per bundler, so each is asked directly.
+  const bundlerPaths = web.sourceMapPaths ?? [
+    { framework: "Next.js", path: "/_next/static/chunks/main-app.js.map" },
+    { framework: "Next.js", path: "/_next/static/chunks/webpack.js.map" },
+    { framework: "Create React App / webpack", path: "/static/js/main.js.map" },
+    { framework: "Vite", path: "/assets/index.js.map" },
+    { framework: "Angular CLI", path: "/main.js.map" },
+  ];
+  const servedMaps = [];
+  let mapsChecked = 0;
+  for (const candidate of bundlerPaths) {
+    if (client.remainingRequests < 3) break;
+    mapsChecked += 1;
     try {
-      const probe = await client.request(url.href);
-      const location = probe.headers.get("location") ?? "";
-      if (probe.status >= 300 && probe.status < 400 && location.includes("trust-probe.invalid")) {
-        redirectVerdict = { param, status: probe.status, location };
-        break;
+      const probe = await client.request(new URL(candidate.path, baseUrl).href);
+      const text = await probe.text();
+      // A source map is JSON with a mappings field. A SPA answering 200 with index.html for
+      // every unknown path would otherwise look like a wall of exposed maps.
+      if (probe.status === 200 && /"mappings"\s*:/.test(text) && /"sources(Content)?"\s*:/.test(text)) {
+        servedMaps.push({ ...candidate, bytes: text.length });
       }
     } catch {
-      /* keep testing remaining parameters */
+      /* an unreachable path is not evidence of exposure */
     }
+  }
+
+  out.push(
+    finding({
+      id: "WEB-SOURCEMAP-SERVED",
+      observed: "Source maps are served from the production origin",
+      title: "Source maps are not served from the production origin",
+      status: servedMaps.length ? "fail" : mapsChecked === 0 ? "skip" : "pass",
+      severity: "medium",
+      evidence: servedMaps.length
+        ? servedMaps.map((m) => `${m.framework}: ${m.path} → HTTP 200, ${m.bytes} bytes of source map`).join("\n")
+        : `Checked ${mapsChecked} conventional bundler path(s) (Next.js, webpack, Vite, Angular); none returned a source map.`,
+      remediation: servedMaps.length
+        ? "Stop deploying .map files to the public origin — upload them to the error tracker instead, or block the extension at the CDN. A served map reconstructs original source, including comments and unminified logic."
+        : "",
+    }),
+  );
+
+  // ── 9. Open redirect ──────────────────────────────────────────────
+  const redirectParams = web.redirectParams ?? ["redirect", "next", "returnUrl", "url"];
+  // A validator that rejects "https://evil" and accepts "//evil", "/\evil" or "%2f%2fevil" has
+  // not validated anything — browsers resolve all four to the same origin. Testing only the
+  // obvious form reports a control as holding when it holds against one spelling.
+  const redirectForms = web.redirectForms ?? [
+    { name: "absolute", value: "https://trust-probe.invalid/pwned" },
+    { name: "scheme-relative", value: "//trust-probe.invalid/pwned" },
+    { name: "backslash", value: "/\trust-probe.invalid/pwned" },
+    { name: "encoded-slash", value: "%2f%2ftrust-probe.invalid%2fpwned" },
+    { name: "at-sign", value: "https://trusted.example.com@trust-probe.invalid/pwned" },
+  ];
+  let redirectVerdict = null;
+  for (const param of redirectParams) {
+    for (const form of redirectForms) {
+      if (redirectVerdict || client.remainingRequests < 3) break;
+      const url = new URL(baseUrl.href);
+      url.searchParams.set(param, form.value);
+      try {
+        const probe = await client.request(url.href);
+        const location = probe.headers.get("location") ?? "";
+        if (probe.status >= 300 && probe.status < 400 && location.includes("trust-probe.invalid")) {
+          redirectVerdict = { param, form: form.name, status: probe.status, location };
+          break;
+        }
+      } catch {
+        /* keep testing remaining forms and parameters */
+      }
+    }
+    if (redirectVerdict) break;
   }
   out.push(
     finding({

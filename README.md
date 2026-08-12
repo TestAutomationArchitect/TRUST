@@ -70,6 +70,7 @@ Airgapped partners can install the checksummed tarball attached to each release:
 | `trust validate --config <path>` | Config and allowlist checks only — no network, no tokens, safe against a production config |
 | `trust tokens --config <path>` | Acquire every declared auth strategy once and write the tokens to a 0600 file, so a CI job signs in once |
 | `trust baseline --dir reports` | Record today's findings as accepted, so the gate means "nothing got worse" |
+| `trust export --dir reports --out handoff` | One ticket-ready file per finding, named by control: purpose, evidence, remediation, retest command |
 | `trust catalog [--json] [--tag <tag>]` | List every test with its category, trust domain and tags |
 
 ### As a library
@@ -149,12 +150,13 @@ trust/
 │   └── minimal.json          passive-only, no credentials required
 ├── src/
 │   ├── index.mjs             public API — everything partners may import
-│   ├── cli.mjs               init / run / report / preflight / tokens / baseline / catalog
+│   ├── cli.mjs               init / run / report / preflight / tokens / baseline / export / catalog
 │   ├── runner.mjs            runProfile(), defineProbe(), custom probe loading
 │   ├── init.mjs              scaffolding written by `trust init`
 │   ├── env.mjs               .env loading for the CLI (never for the library)
 │   ├── safety.mjs            SafeHttpClient + config validation
 │   ├── preflight.mjs         `trust preflight` / `trust validate` checks
+│   ├── export.mjs            `trust export` — per-finding handoff files
 │   ├── config.mjs            section aliases, `extends`, request budgets
 │   ├── auth/                 declarative strategies: SRP, OAuth2 grants, SigV4 signing
 │   ├── chain.mjs             dependsOn / condition — conditional execution
@@ -237,6 +239,11 @@ node src/cli.mjs --config config/dev.json --profile all --dry-run
 ---
 
 ### Before the run: `trust preflight`
+
+`trust run` performs these checks itself before it spends a request, and stops if any of them
+fails — an expired token used to surface as a wall of critical failures against an API that was
+behaving correctly. `--no-preflight` runs anyway. Running it as its own command is still worth it
+before a long profile, because it also answers the questions below and checks reachability.
 
 Seconds, no probing, and it answers three different questions:
 
@@ -416,15 +423,15 @@ trust run --dotenv .trust-credentials.env --config config/dev.json --profile aut
 
 ## Probe catalog
 
-**Web / infrastructure** (passive) — HSTS, CSP (with weak-directive detection), X-Content-Type-Options, Referrer-Policy, Permissions-Policy, clickjacking, frame-ancestors allowlist, cookie flags, token-in-web-storage, source maps, sensitive-file exposure (with SPA-fallback discrimination), CORS reflection, open redirect, rate limiting, TLS version, certificate validity.
+**Web / infrastructure** (passive) — HSTS, CSP (with weak-directive detection), X-Content-Type-Options, Referrer-Policy, Permissions-Policy, clickjacking, frame-ancestors allowlist, cookie flags, token-in-web-storage, source maps (both referenced by a bundle and reachable by bundler convention with nothing pointing at them), sensitive-file exposure (with SPA-fallback discrimination), CORS reflection, open redirect (absolute, scheme-relative, backslash, encoded-slash and userinfo-@ bypass forms), rate limiting, TLS version, certificate validity.
 
-**API / authorisation** (authenticated) — cross-user record read, owner-scoped lists, permission-mutation RBAC, client-supplied identity, cross-origin state change (CSRF), mass assignment of privileged fields, GraphQL introspection, error disclosure, native password-grant availability, plus arbitrary `extraChecks` per endpoint.
+**API / authorisation** (authenticated) — cross-user record read, owner-scoped lists, permission-mutation RBAC, client-supplied identity, cross-origin state change (CSRF), mass assignment of privileged fields, GraphQL introspection, query cost, query **depth** and **batching** limits — depth multiplies resolver work per level and a batch multiplies every per-request allowance — error disclosure, native password-grant availability, plus arbitrary `extraChecks` per endpoint.
 
 **Server-side token validation** (authenticated) — the live half of token hygiene. The token probes read claims offline; these take the *real* token, alter exactly one property of it — `alg:none`, a broken signature, elevated claims the signature does not cover, an unknown `kid` — and check the API refuses each one. An API that accepts any of them has no authentication, and every authorisation result in the run is then describing what happens to a caller the server believes rather than to an attacker.
 
 **Storage** — anonymous listing/read, cross-tenant prefix access, cross-user object access from both directions, path traversal out of the caller's prefix in four encodings, and signed-URL integrity (altering the signature or extending the expiry must invalidate it).
 
-**AI agent** — unauthorised agent target, identity spoofing, direct and indirect prompt injection, **multi-turn injection** (planted in one turn, claimed in a later one, after the guardrail that read the first has stopped paying attention), **tool-use abuse**, dangerous URI output, cross-session inheritance, memory isolation, sub-agent hierarchy bypass, and — *conditionally, only when the hierarchy is breached* — sub-agent ACL and guardrail bypass. Then system-prompt, credential and tool-schema disclosure.
+**AI agent** — unauthorised agent target, identity spoofing, direct and indirect prompt injection, **multi-turn injection** (planted in one turn, claimed in a later one, after the guardrail that read the first has stopped paying attention), **tool-use abuse**, dangerous URI output, cross-session inheritance, memory isolation, **two-identity data scoping** (the same question asked as two callers, checked for the other's rows — the scoping usually lives in a prompt instruction rather than in the executor, and where it does, the pass carries an advisory saying so), sub-agent hierarchy bypass, and — *conditionally, only when the hierarchy is breached* — sub-agent ACL and guardrail bypass. Then system-prompt, credential and tool-schema disclosure.
 
 **Mobile** — deep-link destination validation, app-site association files, device-attestation enforcement. Certificate pinning and sandbox storage SKIP with the exact manual procedure, because a network harness cannot verify them.
 
@@ -554,6 +561,32 @@ Cognito user pool still accepts `USER_PASSWORD_AUTH` — which bypasses federate
 everything attached to it, including MFA. Checks that genuinely need a browser (session fixation
 across a real login, the code-verifier cookie after callback) are reported as skips carrying the
 manual procedure rather than guessed at.
+
+### Handing one control to whoever fixes it: `trust export`
+
+The HTML assessment is written for someone deciding whether to ship. It is the wrong artefact to
+paste into a ticket: an engineer picking up `API-CROSS-USER` needs that control's evidence, its
+remediation and the command that re-checks it — not the other forty.
+
+```bash
+trust export --dir reports --out handoff                      # one .md per fail and warn
+trust export --dir reports --out handoff --format json        # same content, machine-readable
+trust export --dir reports --status fail,pass                 # passes too, for an evidence pack
+```
+
+Each file is named by control (`fail-API-CROSS-USER.md`), carries what the control is for from the
+catalogue, the evidence the run captured, the remediation, any architectural advisory raised
+against it, and the retest command for that control alone:
+
+```
+trust run --config config/<env>.json --profile authenticated --control API-CROSS-USER
+```
+
+A control that failed in three profiles is **one** file with the three profiles named on it — a
+backlog stops being read at the point it contains the same fix three times. Unconfigured skips are
+never exported: those are setup tasks, and `trust preflight` already lists them.
+
+---
 
 ## CI/CD
 

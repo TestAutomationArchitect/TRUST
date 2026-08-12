@@ -171,6 +171,33 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
   const blockerExecutions = executions.filter((f) => f.status === "fail" && (f.severity === "critical" || f.severity === "high"));
   const blockerCounts = { controls: uniqueBlockerControls.length, executions: blockerExecutions.length };
 
+  // Architectural advisories ride alongside verdicts and never touch a score. A control whose
+  // protection is real but fragile — enforced by a prompt rather than by the query layer —
+  // passes every test it has, and the only honest place to say so is beside the pass.
+  const RISK_RANK = { high: 0, medium: 1, low: 2 };
+  const advisories = controls
+    .filter((f) => f.advisory?.title)
+    .map((f) => ({ ...f.advisory, control: f.id, controlStatus: f.status, domain: domainOf(f) }))
+    .sort((a, b) => (RISK_RANK[a.risk] ?? 3) - (RISK_RANK[b.risk] ?? 3) || String(a.id ?? a.title).localeCompare(String(b.id ?? b.title)));
+
+  const advisoryRows = advisories
+    .map(
+      (a) =>
+        `    <tr><td>${severityBadge(a.risk === "high" ? "high" : a.risk === "low" ? "low" : "medium", "fail")}</td>` +
+        `<td><strong>${esc(a.title)}</strong>${a.id ? `<div class="ws-meta"><code>${esc(a.id)}</code></div>` : ""}` +
+        `<div class="ws-meta">raised against <code>${esc(a.control)}</code>, which ${esc(a.controlStatus)}ed — ${esc(a.domain)}</div></td>` +
+        `<td>${esc(a.detail ?? "")}</td><td>${esc(a.mitigation ?? "")}</td></tr>`,
+    )
+    .join("\n");
+
+  // Provenance of the controls themselves, so a PASS from a locally authored probe is not read
+  // as carrying the same assurance as one the maintainers ship.
+  const sourceCounts = controls.reduce((acc, f) => {
+    const src = f.source ?? "ootb";
+    acc[src] = (acc[src] ?? 0) + 1;
+    return acc;
+  }, {});
+
   const hasCriticalFail = fails.some((f) => f.severity === "critical");
   const hasHighFail = fails.some((f) => f.severity === "high");
   const hasMediumFail = fails.some((f) => f.severity === "medium");
@@ -221,6 +248,8 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
   <summary class="finding-sum">
     <span class="tag ${statusCls(f.status)}">${f.status.toUpperCase()}</span>
     ${f.skipKind || f.warnKind ? `<span class="kind-badge" title="${esc(KIND_TIP[f.skipKind || f.warnKind] ?? "")}">${esc(f.skipKind || f.warnKind)}</span>` : ""}
+    ${f.source && f.source !== "ootb" ? `<span class="kind-badge" title="Authored locally rather than shipped with TRUST — its detection logic has not been reviewed by the maintainers.">${esc(f.source)}</span>` : ""}
+    ${f.advisory?.title ? `<span class="kind-badge" title="${esc(f.advisory.title)}">advisory</span>` : ""}
     ${f.inconsistent ? `<span class="kind-badge" title="This control returned different outcomes in different profiles — the worst is shown. The evidence lists each one.">inconsistent</span>` : ""}
     ${severityBadge(f.severity, f.status)}
     <span class="finding-name">${esc(headline(f))}</span>
@@ -785,6 +814,9 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
       credentials: first.credentials ?? [],
     },
     blockerCounts,
+    advisories,
+    advisoryRows,
+    sourceCounts,
     unitCounts,
     executions,
     controls,

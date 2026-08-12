@@ -37,6 +37,7 @@ ${STYLE}
     <a class="nav-pill" href="#section-scope" onclick="navTo(this)">Scope</a>
     <a class="nav-pill" href="#section-findings" onclick="navTo(this)">Findings</a>
     <a class="nav-pill" href="#section-profiles" onclick="navTo(this)">Profiles</a>
+    ${model.advisories?.length ? `<a class="nav-pill" href="#section-advisories" onclick="navTo(this)">Advisories</a>` : ""}
     <a class="nav-pill" href="#section-remediation" onclick="navTo(this)">Remediation</a>
     <a class="nav-pill" href="#section-retest" onclick="navTo(this)">Retest</a>
     <a class="nav-pill" href="#section-inventory" onclick="navTo(this)">Inventory</a>

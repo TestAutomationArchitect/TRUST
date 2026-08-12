@@ -167,7 +167,7 @@ export function renderTrends(model) {
     body: `${
       d.comparable
         ? ""
-        : `<div class="callout callout-warn"><strong>Not directly comparable.</strong> ${esc(d.caveats.join("; "))}. The figures below are shown for continuity, but a change here does not necessarily mean the target changed.</div>`
+        : `<div class="callout callout-warn"><strong>No comparable earlier run.</strong> ${esc(d.caveats.join("; "))}. Nothing here is a like-for-like delta: a figure computed across a configuration change describes the change, not the target. The figures below are shown for continuity, but a change here does not necessarily mean the target changed.</div>`
     }
 ${attributionCallout(d)}
 

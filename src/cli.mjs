@@ -27,16 +27,17 @@ import { resolveBudget, resolvedSections } from "./config.mjs";
 import { writeCombinedReport, loadReports } from "./assessment/index.mjs";
 import { scaffold } from "./init.mjs";
 import { runPreflight } from "./preflight.mjs";
+import { exportFindings } from "./export.mjs";
 import { toSarif } from "./export/sarif.mjs";
 import { toJUnit } from "./export/junit.mjs";
 import { buildBaseline, loadBaseline, writeBaseline, diffAgainstBaseline, exitCodeForDiff } from "./baseline.mjs";
 import { resolveAuth, exportNameFor } from "./auth/index.mjs";
 import { SafeHttpClient } from "./safety.mjs";
-import { listCatalog } from "./catalog.mjs";
+import { listCatalog, getTestMeta } from "./catalog.mjs";
 import { TOOL } from "./report.mjs";
 import { loadEnv } from "./env.mjs";
 
-const COMMANDS = ["init", "run", "report", "catalog", "preflight", "validate", "tokens", "baseline", "help", "version"];
+const COMMANDS = ["init", "run", "report", "catalog", "preflight", "validate", "tokens", "baseline", "export", "help", "version"];
 
 const USAGE = `${TOOL.name} ${TOOL.version} — ${TOOL.tagline}
 
@@ -45,11 +46,18 @@ const USAGE = `${TOOL.name} ${TOOL.version} — ${TOOL.tagline}
 
   trust run     --config <path> --profile <${Object.keys(PROFILES).join("|")}>
                 [--out reports] [--dry-run] [--quiet] [--only <ID>] [--tag <tag>] [--verbose]
+                [--control <ID> …] [--record] [--no-preflight]
                 [--baseline <file>] [--sarif <file>] [--junit <file>]
                 run a profile, write JSON + HTML, exit 2 on a blocking failure
                 (with --baseline, only on a blocking failure that is *new*).
                 --only <ID> narrows to the module that can produce that control
-                and reports only it; --verbose traces every guarded request
+                and reports only it; --verbose traces every guarded request.
+                A run preflights itself first — config, allowlist, tokens and
+                budget, offline — and stops before spending the budget if a check
+                fails. --no-preflight runs anyway.
+                --control <ID> (repeatable) is a retest: it runs just those
+                controls, labels the artefact as partial, and leaves trends and
+                baselines alone unless --record says otherwise
 
   trust report  [--dir reports] [--out <file.html>] [--title <text>]
                 [--trends-dir .trends] [--no-trends] [--score-by control|execution]
@@ -61,6 +69,13 @@ const USAGE = `${TOOL.name} ${TOOL.version} — ${TOOL.tagline}
   Secrets: .env in the working directory is loaded automatically (real environment
   variables always win). Override with --dotenv <path>, disable with --no-env.
   Do not use --env-file through an installed binary: Node intercepts that flag.
+
+  trust export  [--dir reports] [--out handoff] [--format markdown|json]
+                [--status fail,warn]
+                write one ticket-ready file per finding, named by control ID:
+                purpose, evidence, remediation and the retest command for that
+                control alone. The HTML report is for deciding whether to ship;
+                this is for handing one control to whoever fixes it.
 
   trust preflight --config <path> [--profile all] [--offline]
                 check the run will work before it spends the request budget:
@@ -107,10 +122,15 @@ export function parseArgs(argv) {
     junit: "",
     note: "",
     scoreBy: process.env.TRUST_SCORE_BY || "execution",
+    format: "markdown",
+    statuses: ["fail", "warn"],
     only: "",
     tag: "",
+    controls: [],
+    record: false,
     verbose: false,
     noEnv: false,
+    noPreflight: false,
     noTrends: false,
     offline: false,
     trendsDir: process.env.TRUST_TRENDS_DIR || ".trends",
@@ -150,6 +170,9 @@ export function parseArgs(argv) {
       case "--note": opts.note = next(); break;
       case "--only": case "--probe": opts.only = next(); break;
       case "--tag": opts.tag = next(); break;
+      // Repeatable: --control A --control B. A retest usually names the two things just fixed.
+      case "--control": opts.controls.push(next()); break;
+      case "--record": opts.record = true; break;
       case "--verbose": case "-v-": opts.verbose = true; break;
       case "--score-by": {
         opts.scoreBy = next();
@@ -164,7 +187,22 @@ export function parseArgs(argv) {
       // ours alone. (--env is taken: it is the environment name for `trust init`.) --env-file
       // still works for a direct `node src/cli.mjs` invocation, where Node has already parsed.
       case "--dotenv": case "--env-file": opts.envFile = next(); break;
+      case "--format": {
+        const value = next();
+        if (!["markdown", "json"].includes(value)) throw new ConfigError(`--format expects markdown or json, got "${value}"`);
+        opts.format = value;
+        break;
+      }
+      case "--status": {
+        const values = next().split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+        const known = ["fail", "warn", "skip", "pass"];
+        const unknown = values.filter((v) => !known.includes(v));
+        if (unknown.length) throw new ConfigError(`--status expects any of ${known.join(", ")}; got "${unknown.join(", ")}"`);
+        opts.statuses = values;
+        break;
+      }
       case "--no-env": opts.noEnv = true; break;
+      case "--no-preflight": opts.noPreflight = true; break;
       case "--no-trends": opts.noTrends = true; break;
       case "--offline": opts.offline = true; break;
       case "--trends-dir": opts.trendsDir = next(); break;
@@ -242,6 +280,42 @@ async function commandRun(opts) {
   if (config.extendsChain) log(paint(90, `  extends  ${config.extendsChain.length} file(s) merged`));
   for (const advisory of advisories) log(paint(33, `  ! ${advisory}`));
 
+  if (opts.controls.length) {
+    // A control that does not exist would otherwise run nothing and report nothing, which reads
+    // like a clean retest.
+    const unknown = opts.controls.filter((id) => !getTestMeta(id).purpose);
+    if (unknown.length) throw new ConfigError(`Unknown control(s): ${unknown.join(", ")}. Run \`trust catalog\` to list what exists, or check the ID's spelling.`);
+    log(paint(90, `  retest   ${opts.controls.join(", ")} — a partial run; trends are not updated unless --record is given`));
+  }
+
+  // ENH-002: the checks a run is worth doing at all are cheap and offline, so a run does them
+  // itself. An expired token used to be discovered as a wall of critical failures against an
+  // API that was behaving correctly; now it is discovered before the first request.
+  if (!opts.noPreflight) {
+    const { checks } = await runPreflight(config, { profile: opts.profile, reach: false });
+    const failures = checks.filter((c) => c.status === "fail");
+    // "will skip" is the coverage forecast — it is normal, already reported by the run itself,
+    // and printing it here would bury the checks that matter.
+    // Two kinds of warning are expected rather than informative here: the coverage forecast,
+    // which the run reports itself as skips, and a token that is simply not configured for a
+    // profile that does not use it. Printing them at every run is how the ones that matter stop
+    // being read.
+    const warnings = checks.filter(
+      (c) => c.status === "warn" && c.name !== "will skip" && !/not set — every control needing it will skip/.test(c.detail),
+    );
+    for (const c of warnings) log(paint(33, `  ! ${c.name}: ${c.detail}`));
+    for (const c of failures) log(paint(31, `  ✗ ${c.name}: ${c.detail}`));
+    if (failures.length) {
+      log(
+        paint(31, `
+  preflight failed (${failures.length} check${failures.length === 1 ? "" : "s"}) — stopping before the run spends its budget.`),
+      );
+      log(paint(90, "  Fix the above, or pass --no-preflight to run anyway and accept that the findings may reflect the setup rather than the target."));
+      return 1;
+    }
+    if (!warnings.length) log(paint(90, "  preflight ok"));
+  }
+
   if (opts.dryRun) {
     log(paint(90, "\n  dry run — no requests issued"));
     return 0;
@@ -257,6 +331,7 @@ async function commandRun(opts) {
     baseDir: path.dirname(path.resolve(opts.config)),
     only: opts.only,
     tag: opts.tag,
+    controls: opts.controls,
     validate: false, // already validated, so advisories are not printed twice
     onEvent: (event) => {
       if (event.type === "request" && opts.verbose) {
@@ -406,6 +481,19 @@ async function commandTokens(opts) {
   return failures ? 1 : 0;
 }
 
+async function commandExport(opts) {
+  const result = await exportFindings({
+    dir: opts.dir || "reports",
+    out: opts.out || "handoff",
+    format: opts.format,
+    statuses: opts.statuses,
+  });
+  log(`Exported ${result.count} finding(s) (${result.statuses.join(", ")}) as ${opts.format} to ${result.out}`);
+  if (!result.count) log(paint(90, "  nothing matched — either the run is clean, or --status excluded everything it found"));
+  console.log(result.index);
+  return 0;
+}
+
 async function commandReport(opts) {
   const { outPath, profiles, trendsDir, unitCounts } = await writeCombinedReport({ dir: opts.dir, out: opts.out, title: opts.title, noTrends: opts.noTrends, trendsDir: opts.trendsDir, scoreBy: opts.scoreBy });
   log(`Merged ${profiles.length} profile(s): ${profiles.join(", ")}`);
@@ -507,6 +595,7 @@ async function main() {
   switch (opts.command) {
     case "init": return commandInit(opts);
     case "run": return commandRun(opts);
+    case "export": return commandExport(opts);
     case "report": return commandReport(opts);
     case "preflight": return commandPreflight(opts, { reach: !opts.offline });
     case "validate": return commandPreflight(opts, { reach: false });

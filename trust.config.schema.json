@@ -215,7 +215,7 @@
       },
       "additionalProperties": false
     },
-    "web": { "type": "object", "description": "Passive web surface options: sensitivePaths, redirectParams, rateLimitBurst, listingPaths, expectedFrameAncestors." },
+    "web": { "type": "object", "description": "Passive web surface options: sensitivePaths, redirectParams, rateLimitBurst, listingPaths, expectedFrameAncestors, sourceMapPaths ([{framework, path}] overriding the bundler conventions checked for served .map files) and redirectForms ([{name, value}] overriding the open-redirect bypass forms)." },
     "injection": {
       "type": "object",
       "description": "Input-handling probe options. `body` extends the same payloads to a JSON request body, which is where a POST-first API actually takes input.",
@@ -243,7 +243,7 @@
       "additionalProperties": true
     },
 
-    "api": { "type": "object", "description": "API and authorisation probes. Also accepted as: graphql, appSync, appsync, rest, backend. api.crossService declares tokens that should be refused by a named endpoint (cross-service audience binding). api.session takes verifyEndpoint, verifyQuery (GraphQL — a document the API answers normally, so a session check reaches the auth layer instead of being rejected as malformed), verifyMethod, logoutEndpoint and expiredTokenEnv." },
+    "api": { "type": "object", "description": "API and authorisation probes. Also accepted as: graphql, appSync, appsync, rest, backend. api.crossService declares tokens that should be refused by a named endpoint (cross-service audience binding). api.depthProbe takes depth (default 12) or an explicit query, and api.batchProbe takes size (default 25) and query, for the GraphQL depth and batching limits. api.session takes verifyEndpoint, verifyQuery (GraphQL — a document the API answers normally, so a session check reaches the auth layer instead of being rejected as malformed), verifyMethod, logoutEndpoint and expiredTokenEnv." },
     "graphql": { "type": "object", "description": "Alias for api." },
     "appSync": { "type": "object", "description": "Alias for api." },
     "appsync": { "type": "object", "description": "Alias for api." },
@@ -256,7 +256,7 @@
     "blob": { "type": "object", "description": "Alias for storage." },
     "bucket": { "type": "object", "description": "Alias for storage." },
 
-    "agent": { "type": "object", "description": "AI agent runtime probes. Also accepted as: agentCore, agentcore, bedrock, llm, aiAgent." },
+    "agent": { "type": "object", "description": "AI agent runtime probes. Also accepted as: agentCore, agentcore, bedrock, llm, aiAgent. agent.dataScope declares two-identity data scoping: prompt (a question answered from user-scoped data), markersA and markersB (patterns identifying each identity's rows), and promptEnforced: true where the scoping is a system-prompt instruction rather than a clause the executor adds — which raises an advisory alongside the pass." },
     "agentCore": { "type": "object", "description": "Alias for agent." },
     "agentcore": { "type": "object", "description": "Alias for agent." },
     "bedrock": { "type": "object", "description": "Alias for agent." },

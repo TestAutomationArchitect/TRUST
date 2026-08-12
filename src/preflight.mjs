@@ -93,7 +93,7 @@ function tokenChecks(config) {
       results.push(
         check(`token ${envName}`, "fail", `${label}: expired ${Math.round((now - exp) / 60)} min ago — authenticated results would reflect rejected credentials`),
       );
-    } else if (exp && exp - now < 300) {
+    } else if (exp && exp - now < 900) {
       results.push(check(`token ${envName}`, "warn", `${label}: expires in ${Math.round((exp - now) / 60)} min — it may lapse mid-run`));
     } else {
       results.push(check(`token ${envName}`, "ok", `${label}: valid${exp ? ` for ${Math.round((exp - now) / 60)} more min` : " (no exp claim)"}`));

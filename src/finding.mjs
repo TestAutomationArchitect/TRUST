@@ -100,7 +100,7 @@ function stringify(value) {
  *   severity  the impact IF this control fails. It is a property of the control, not of
  *             the outcome, which is why a passing test can legitimately be `critical`.
  */
-export function finding({ id, title, status, severity = "info", evidence = "", remediation = "", observed = "", domain = "", category = "", activatedBy = "", skipKind = "", warnKind = "", fix = "" }) {
+export function finding({ id, title, status, severity = "info", evidence = "", remediation = "", observed = "", domain = "", category = "", activatedBy = "", skipKind = "", warnKind = "", fix = "", advisory = null, source = "" }) {
   if (!id) throw new TypeError("finding.id is required");
   if (!title) throw new TypeError(`finding.title is required (id=${id})`);
   if (!STATUSES.includes(status)) {
@@ -136,6 +136,18 @@ export function finding({ id, title, status, severity = "info", evidence = "", r
     // and collapsing them is how a run reads as safer than it is.
     ...(status === "skip" ? { skipKind: SKIP_KINDS.includes(skipKind) ? skipKind : classifySkip(evidence) } : {}),
     ...(status === "warn" ? { warnKind: WARN_KINDS.includes(warnKind) ? warnKind : "advisory" } : {}),
+    // An architectural risk that the verdict cannot express.
+    //
+    // Some protections pass every test and remain fragile — row-level security enforced by a
+    // prompt instruction rather than by the query layer passes today and could erode silently on
+    // a model update, with no probe failing until data has already left. Marking such a control
+    // FAIL would be false; marking it PASS and saying nothing loses the only thing worth saying.
+    // An advisory rides alongside the verdict, is reported separately, and never touches a score,
+    // because it is an observation about design rather than a test result.
+    ...(advisory && advisory.title ? { advisory: { risk: "medium", ...advisory } } : {}),
+    // Who wrote this control. A locally authored probe carries whatever assurance its author
+    // brought; a reader comparing two PASSes deserves to know which is which.
+    ...(source && source !== "ootb" ? { source } : {}),
     // The canonical action that closes this finding. Six header controls carry six different
     // remediation sentences and close with one change; grouping on the sentence therefore
     // groups nothing. The key is what a team would put on one ticket.

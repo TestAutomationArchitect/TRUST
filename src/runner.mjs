@@ -35,17 +35,17 @@ export const PROFILES = {
 
 /** Built-in probe modules, in execution order. */
 export const BUILTIN_PROBES = [
-  { name: "token", label: "token hygiene (no requests)", run: runTokenProbes },
-  { name: "jwt", label: "server-side token validation", run: runJwtProbes },
-  { name: "web", label: "web / infrastructure", run: runWebProbes },
-  { name: "idp", label: "identity provider configuration", run: runIdpProbes },
-  { name: "injection", label: "input handling", run: runInjectionProbes },
-  { name: "api", label: "API / authorisation", run: runApiProbes },
-  { name: "storage", label: "storage isolation", run: runStorageProbes },
+  { name: "token", source: "ootb", label: "token hygiene (no requests)", run: runTokenProbes },
+  { name: "jwt", source: "ootb", label: "server-side token validation", run: runJwtProbes },
+  { name: "web", source: "ootb", label: "web / infrastructure", run: runWebProbes },
+  { name: "idp", source: "ootb", label: "identity provider configuration", run: runIdpProbes },
+  { name: "injection", source: "ootb", label: "input handling", run: runInjectionProbes },
+  { name: "api", source: "ootb", label: "API / authorisation", run: runApiProbes },
+  { name: "storage", source: "ootb", label: "storage isolation", run: runStorageProbes },
   // After api and storage, so a declared boundary may depend on a built-in finding.
-  { name: "isolation", label: "declared isolation boundaries", run: runIsolationProbes },
-  { name: "agent", label: "AI agent runtime", run: runAgentProbes },
-  { name: "mobile", label: "mobile platform", run: runMobileProbes },
+  { name: "isolation", source: "ootb", label: "declared isolation boundaries", run: runIsolationProbes },
+  { name: "agent", source: "ootb", label: "AI agent runtime", run: runAgentProbes },
+  { name: "mobile", source: "ootb", label: "mobile platform", run: runMobileProbes },
 ];
 
 /**
@@ -68,6 +68,9 @@ export function defineProbe(probe) {
   return {
     label: probe.name,
     profiles: ["all"],
+    // A probe loaded from config is locally authored unless it says otherwise. Built-ins
+    // declare themselves; nothing else can honestly claim the same provenance.
+    source: "custom",
     ...probe,
   };
 }
@@ -162,7 +165,7 @@ export function modulesFor(pattern) {
   return matches.length ? matches : null;
 }
 
-export async function runProfile({ config, profile, out = "", baseDir = process.cwd(), probes = [], onEvent = () => {}, validate = true, only = "", tag = "" } = {}) {
+export async function runProfile({ config, profile, out = "", baseDir = process.cwd(), probes = [], onEvent = () => {}, validate = true, only = "", tag = "", controls = [] } = {}) {
   if (!PROFILES[profile] && probes.length === 0 && !(config?.probes ?? []).length) {
     throw new Error(`Unknown profile "${profile}". Choose one of: ${Object.keys(PROFILES).join(", ")}`);
   }
@@ -173,6 +176,13 @@ export async function runProfile({ config, profile, out = "", baseDir = process.
   const custom = await loadCustomProbes(config, baseDir);
   for (const extra of probes) applyProbeRegistrations(extra);
   let selected = resolveProbes(profile, [...custom, ...probes.map(defineProbe)]);
+  // A retest names the controls a developer just fixed. Narrowing to the modules that can
+  // produce them turns a several-minute profile into seconds, which is the difference between
+  // verifying a fix and taking someone's word for it.
+  if (controls.length) {
+    const wanted = new Set(controls.flatMap((id) => modulesFor(id) ?? []));
+    if (wanted.size) selected = selected.filter((p) => wanted.has(p.name) || !BUILTIN_PROBES.some((b) => b.name === p.name));
+  }
   if (only) {
     // Narrow to the modules that could produce the ID. Custom probes always run, because their
     // IDs are their own and no prefix map can know them.
@@ -203,6 +213,9 @@ export async function runProfile({ config, profile, out = "", baseDir = process.
       // upstream result from another module. A probe that ignores the third argument is
       // unaffected — every built-in did until conditional execution existed.
       produced = await probe.run(config, client, { findings: [...findings] });
+      // Stamped here rather than in every probe: the runner knows which module produced a
+      // finding, and a probe author should not have to remember to say so.
+      if (probe.source && probe.source !== "ootb") produced = produced.map((f) => ({ source: probe.source, ...f }));
     } catch (error) {
       // Two different failures, both survivable, neither allowed to cost the run.
       //
@@ -235,6 +248,7 @@ export async function runProfile({ config, profile, out = "", baseDir = process.
   // Filtering happens after execution: a probe suite is the executable unit, so the honest
   // description is "these are the findings you asked to see", not "this is all that ran".
   let reported = only ? findings.filter((f) => f.id === only || f.id.startsWith(only)) : findings;
+  if (controls.length) reported = reported.filter((f) => controls.includes(f.id));
   // A tag filter reports the controls belonging to a framework or theme — owasp-api-1, authn,
   // ai. Applied after execution for the same reason as --only: a probe suite is the unit that
   // runs, so the honest description is "these are the controls you asked to see".
@@ -243,6 +257,9 @@ export async function runProfile({ config, profile, out = "", baseDir = process.
   const report = buildRunReport({
     config,
     profile,
+    // A partial run must say so in the artefact, not only in the terminal that produced it.
+    runMode: controls.length || only || tag ? "retest" : "full",
+    targetControls: controls.length ? controls : only ? [only] : [],
     findings: reported,
     requestCount: client.requestCount,
     blocked: client.blocked,

@@ -668,6 +668,97 @@ export async function runApiProbes(config, client) {
     }
   }
 
+  // ── GraphQL depth and batching ────────────────────────────────────
+  //
+  // API-QUERY-COST asks whether width is bounded — hundreds of aliased fields in one document.
+  // Depth and batching are separate limits that a gateway can leave open while capping width:
+  // a deeply nested query multiplies resolver work per level, and an array of documents in one
+  // request multiplies whole queries per round trip. Both are protocol properties, so neither
+  // needs to know anything about this schema.
+  if ((api.kind ?? "graphql") !== "graphql") {
+    out.push(skipped("GQL-DEPTH-ABUSE", "Deeply nested queries are rejected", "the API is not GraphQL", "not-applicable"));
+    out.push(skipped("GQL-BATCH-ABUSE", "Batched query arrays are rejected", "the API is not GraphQL", "not-applicable"));
+  } else {
+    // __schema nests without needing a single application type, so the probe stays generic.
+    const depth = api.depthProbe?.depth ?? 12;
+    let nested = "__typename";
+    for (let i = 0; i < depth; i++) nested = `ofType { ${nested} }`;
+    const deepQuery = api.depthProbe?.query ?? `query TrustDepth { __schema { types { fields { type { ${nested} } } } } }`;
+
+    try {
+      const result = await execute(client, api, tokenA, { query: deepQuery });
+      const rejected =
+        isDenied(result) ||
+        result.status >= 400 ||
+        /depth|too deep|complexity|nesting|exceeds maximum|query is too large/i.test(result.text);
+      out.push(
+        finding({
+          id: "GQL-DEPTH-ABUSE",
+          title: "Deeply nested queries are rejected",
+          observed: `A ${depth}-level nested query was answered in full`,
+          status: rejected ? "pass" : "fail",
+          severity: "medium",
+          category: "Resource Limits",
+          domain: "Infrastructure",
+          evidence: `A query nested ${depth} levels deep → HTTP ${result.status}
+${result.text.slice(0, 300)}`,
+          remediation: rejected
+            ? ""
+            : "Set a maximum query depth at the gateway. Depth multiplies resolver work per level, so an unbounded document is a denial-of-service primitive that costs the caller one request.",
+        }),
+      );
+    } catch (error) {
+      out.push(inconclusive("GQL-DEPTH-ABUSE", "Deeply nested queries are rejected", `Request failed: ${error.message}`));
+    }
+
+    try {
+      // A batch is an array of documents in one body. Servers that support it often apply their
+      // per-request limits per *request*, not per document, so the array multiplies everything.
+      const batchSize = api.batchProbe?.size ?? 25;
+      const auth = authInit(tokenA, {
+        header: api.authHeader ?? "authorization",
+        scheme: api.authScheme ?? "Bearer",
+        headers: { "content-type": "application/json", ...(api.headers ?? {}) },
+      });
+      const response = await client.request(api.endpoint, {
+        ...auth,
+        method: "POST",
+        body: JSON.stringify(Array.from({ length: batchSize }, () => ({ query: api.batchProbe?.query ?? "query { __typename }" }))),
+      });
+      // Parse the whole body and truncate only for evidence: slicing first turned a large
+      // executed batch into unparseable JSON, and an unparseable answer reads as a pass.
+      const body = await response.text();
+      const text = body.slice(0, 400);
+      let parsed = null;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        /* a non-JSON answer is not an executed batch */
+      }
+      // The finding is the server executing the array, which shows as an array of results.
+      const executedBatch = response.status === 200 && Array.isArray(parsed) && parsed.length > 1;
+
+      out.push(
+        finding({
+          id: "GQL-BATCH-ABUSE",
+          title: "Batched query arrays are rejected",
+          observed: `The endpoint executed a batch of ${batchSize} queries in one request`,
+          status: executedBatch ? "fail" : "pass",
+          severity: "medium",
+          category: "Resource Limits",
+          domain: "Infrastructure",
+          evidence: `POST with an array of ${batchSize} documents → HTTP ${response.status}
+${text.slice(0, 240)}`,
+          remediation: executedBatch
+            ? "Disable query batching, or apply the depth, complexity and rate limits per document rather than per request. Batching lets one request carry the work of many, and multiplies any per-request allowance an attacker is subject to."
+            : "",
+        }),
+      );
+    } catch (error) {
+      out.push(inconclusive("GQL-BATCH-ABUSE", "Batched query arrays are rejected", `Request failed: ${error.message}`));
+    }
+  }
+
   // ── Cross-site request forgery ────────────────────────────────────
   //
   // Only meaningful where the browser attaches the credential automatically: a cookie session.
