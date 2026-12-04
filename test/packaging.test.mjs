@@ -15,7 +15,7 @@ import { TOOL } from "../src/report.mjs";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
-// ── the package contract partners depend on ────────────────────────
+// ── the package contract adopters depend on ────────────────────────
 test("package is publishable and stdlib-only", () => {
   assert.equal(pkg.private, undefined, "private must be removed to publish");
   assert.equal(pkg.type, "module");
@@ -39,7 +39,7 @@ test("package exposes a CLI and a library entry point", () => {
   assert.ok(!pkg.files.some((f) => f.startsWith("test")), "tests must not ship");
 });
 
-test("the public API exports everything a partner needs to embed or extend TRUST", () => {
+test("the public API exports everything an adopter needs to embed or extend TRUST", () => {
   for (const name of [
     "runProfile", "defineProbe",
     "loadConfig", "validateConfig", "SafeHttpClient",
@@ -72,7 +72,7 @@ test("resolveProbes selects built-ins by profile and custom probes by declaratio
   assert.ok(resolveProbes("all", [custom]).map((p) => p.name).includes("acme"));
 });
 
-test("registerCatalogEntries makes a partner test score and group like a built-in", () => {
+test("registerCatalogEntries makes a custom test score and group like a built-in", () => {
   registerCatalogEntries({ "ACME-SSO-CLOCK-SKEW": { category: "ACME Identity", purpose: "Verify the SAML assertion window rejects a skewed clock." } });
   registerDomains({ "ACME Identity": "Identity Binding" });
   assert.equal(getTestMeta("ACME-SSO-CLOCK-SKEW").category, "ACME Identity");
@@ -90,7 +90,7 @@ test("registerDomains inserts a new domain before Platform in the narrative orde
   assert.equal(api.ROOT_CAUSE_MAP["Supply Chain"], "Third-party integrations are insufficiently constrained");
 });
 
-test("renamed IDs resolve through the alias map so partner dashboards keep working", () => {
+test("renamed IDs resolve through the alias map so adopter dashboards keep working", () => {
   DEPRECATED_IDS["GQL-USERID-SPOOF"] = "API-USERID-SPOOF";
   try {
     assert.equal(canonicalId("GQL-USERID-SPOOF"), "API-USERID-SPOOF");
@@ -246,7 +246,7 @@ test("every file the package promises to ship exists", async () => {
   const { stat } = await import("node:fs/promises");
   for (const entry of pkg.files) {
     // A stale entry is silent: npm omits what it cannot find, and the gap only shows up in a
-    // partner's install.
+    // adopter's install.
     await stat(new URL(`../${entry}`, import.meta.url));
   }
 });

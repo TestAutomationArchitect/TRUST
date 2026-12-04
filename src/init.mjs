@@ -2,7 +2,7 @@
  * TRUST — `trust init`.
  *
  * Scaffolds a config, a .env template and an example custom probe into the consumer's
- * repository. TRUST is config-driven, so an install without this step leaves a partner
+ * repository. TRUST is config-driven, so an install without this step leaves an adopter
  * with a binary and nothing to point it at.
  */
 

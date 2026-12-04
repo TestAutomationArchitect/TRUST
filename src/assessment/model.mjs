@@ -72,7 +72,7 @@ Across profiles: ${control.executions.map((e) => `${e.profile} ${e.status}`).joi
 /**
  * Fold a superseded control into the one that replaces it.
  *
- * A partner probe written against the real schema and the generic built-in it replaces are one
+ * A custom probe written against the real schema and the generic built-in it replaces are one
  * control, tested twice. Keeping both executions is right — the specific one is better evidence
  * — but reading both as separate controls double-counts the surface and, when they disagree,
  * leaves a reader to work out which to believe. The replacement keeps its identity, the worst
@@ -120,7 +120,7 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
 
   // The run JSON already carries domain and category, set when the probe ran and its
   // catalogue entries were loaded. Re-deriving them here would discard the classification
-  // of every custom probe, because merge time has no knowledge of partner catalogues.
+  // of every custom probe, because merge time has no knowledge of custom catalogues.
   const domainOf = (f) => f.domain || domainForId(f.id);
   const metaOf = (f) => {
     const meta = getTestMeta(f.id);
@@ -451,7 +451,7 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
   // Group on the canonical action where a probe declared one, and on the remediation sentence
   // otherwise. Grouping on the sentence alone groups nothing useful: six header controls carry
   // six different sentences and close with a single change to the edge configuration, which is
-  // exactly the case a partner reported as "not grouped".
+  // exactly the case an adopter reported as "not grouped".
   const byRemediation = new Map();
   for (const f of [...displayFails, ...displayWarns]) {
     const key = f.fix || f.remediation || "See finding evidence.";
@@ -705,7 +705,7 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
   const configuredKinds = new Set(surfaces.map((s) => s.kind));
   const applies = (id) => {
     const rule = SURFACE_OF_ID.find(([pattern]) => pattern.test(id));
-    if (!rule) return true; // an unrecognised (partner) ID is assumed in scope
+    if (!rule) return true; // an unrecognised (custom) ID is assumed in scope
     return rule[1].some((kind) => configuredKinds.has(kind));
   };
   const catalogued = listCatalog().filter((e) => !e.id.endsWith("-CONFIG") && applies(e.id));
@@ -739,7 +739,7 @@ export function buildModel(reports, { title = "", scoreBy = "execution" } = {}) 
 
   // Two numbers, because "how much of the catalogue applies here" and "how much of what this
   // configuration can reach did we assess" are different questions, and reporting only the first
-  // is what the partner called conflating "not configured" with "gap". The second is the one a
+  // is what the adopter called conflating "not configured" with "gap". The second is the one a
   // team acts on this week; the first is the one that says how much more is possible.
   const reachableDenominator = applicableCount - skipsByKindCount.unconfigured - notRun.length;
   const reachablePct = reachableDenominator > 0 ? Math.round((assessedCount / reachableDenominator) * 100) : coveragePct;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * TRUST — publish preflight. Runs from prepublishOnly, so a broken or placeholder
- * package cannot reach a registry that partner organisations install from.
+ * package cannot reach a registry that adopting organisations install from.
  *
  * A security tool is itself a supply-chain target: the checks below are the minimum
  * bar for shipping one to third parties.
@@ -22,7 +22,7 @@ const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 if (/your-org|example|placeholder/.test(pkg.name)) {
   failures.push(
     `package.json name is still the placeholder "${pkg.name}". Set your real scope ` +
-      `(and the repository/homepage URLs), then re-run. Partners will type this name.`,
+      `(and the repository/homepage URLs), then re-run. Adopters will type this name.`,
   );
 }
 
@@ -32,7 +32,7 @@ for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]
   if (deps.length) failures.push(`${field} must stay empty (found: ${deps.join(", ")}). TRUST ships stdlib-only.`);
 }
 
-// 3. No install-time scripts — partners must be able to `npm ci --ignore-scripts`.
+// 3. No install-time scripts — adopters must be able to `npm ci --ignore-scripts`.
 for (const hook of ["preinstall", "install", "postinstall"]) {
   if (pkg.scripts?.[hook]) failures.push(`scripts.${hook} is not permitted — consumers must be able to install with --ignore-scripts.`);
 }

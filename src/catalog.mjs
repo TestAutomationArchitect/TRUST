@@ -189,7 +189,7 @@ const PREFIX_RULES = [
 ];
 
 /**
- * Renamed test IDs. A finding ID is a public API — partner dashboards and CI gates
+ * Renamed test IDs. A finding ID is a public API — adopter dashboards and CI gates
  * key on it — so an ID is never simply changed: the old one is aliased here and the
  * rename ships in a major version. The full contract is in the README.
  *
@@ -218,7 +218,7 @@ export function getTestMeta(id) {
 }
 
 /**
- * Register metadata for probes that ship outside this package, so partner tests
+ * Register metadata for probes that ship outside this package, so custom tests
  * score, group and report exactly like built-in ones.
  *
  *   registerCatalogEntries({ "ACME-SSO-CLOCK-SKEW": { category: "Authentication",
@@ -305,8 +305,8 @@ export const FIX_ACTIONS = {
  * Tags, for filtering a run and for mapping controls to an external framework.
  *
  * Derived from the category rather than stored per control: a category already says what kind
- * of control this is, and one mapping that stays in step beats ninety-seven that drift. A
- * partner registering their own category can register its tags alongside.
+ * of control this is, and one mapping that stays in step beats ninety-seven that drift. An
+ * adopter registering their own category can register its tags alongside.
  */
 export const CATEGORY_TAGS = {
   "Identity Spoofing": ["owasp-api-1", "authz", "identity"],
@@ -335,7 +335,7 @@ export const CATEGORY_TAGS = {
 /**
  * Which control replaces which.
  *
- * A partner writing a probe against their real schema often covers exactly what a built-in
+ * An adopter writing a probe against their real schema often covers exactly what a built-in
  * covers generically — and keeping both is right, because the specific one is better evidence
  * while the generic one still runs everywhere. Declaring `supersedes` says they are one control,
  * so the report stops presenting two.

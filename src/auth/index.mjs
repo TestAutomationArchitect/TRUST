@@ -162,7 +162,7 @@ const STRATEGIES = {
 
   /**
    * Cognito USER_SRP_AUTH. SRP rather than USER_PASSWORD_AUTH because the alternative asks a
-   * partner to enable a plaintext-password grant on their user pool to be assessed.
+   * adopter to enable a plaintext-password grant on their user pool to be assessed.
    */
   async "cognito-srp"(strategy, { name, env, client }) {
     const region = strategy.region ?? String(strategy.userPoolId ?? "").split("_")[0] ?? fail("region is required");

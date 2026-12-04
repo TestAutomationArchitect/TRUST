@@ -56,7 +56,7 @@ publisher cannot be attached to a package that does not yet exist, or was not ye
 the changelog says so for that version, and `npm audit signatures` will report no attestation.
 Check it rather than taking this paragraph's word for it.
 
-Airgapped partners can install the checksummed tarball attached to each release:
+Airgapped adopters can install the checksummed tarball attached to each release:
 `npm i ./trust-verify-1.6.4.tgz`.
 
 ### Commands
@@ -95,7 +95,7 @@ const { outPath } = await writeCombinedReport({ dir: "reports" });
 
 ### Org-specific probes, without forking
 
-Partners add their own tests by pointing config at a probe module — resolved relative to the config file:
+Adopters add their own tests by pointing config at a probe module — resolved relative to the config file:
 
 ```jsonc
 { "probes": ["./trust-probes/acme.mjs"] }
@@ -149,7 +149,7 @@ trust/
 │   ├── dev.json              worked example — every probe section documented
 │   └── minimal.json          passive-only, no credentials required
 ├── src/
-│   ├── index.mjs             public API — everything partners may import
+│   ├── index.mjs             public API — everything adopters may import
 │   ├── cli.mjs               init / run / report / preflight / tokens / baseline / export / catalog
 │   ├── runner.mjs            runProfile(), defineProbe(), custom probe loading
 │   ├── init.mjs              scaffolding written by `trust init`
@@ -686,7 +686,7 @@ trust run --config config/dev.json --profile all --tag owasp-api-2
 ```
 
 Tags are derived from the category rather than stored per control, so one mapping stays in step
-instead of ninety-seven drifting apart. `registerTags()` extends it for a partner category.
+instead of ninety-seven drifting apart. `registerTags()` extends it for a custom category.
 
 ### Debugging one control
 
@@ -782,7 +782,7 @@ and `--no-trends` for a one-off report that must not touch history.
 ## Versioning
 
 TRUST is consumed by other organisations' pipelines, and two things make its compatibility
-surface wider than an ordinary library. **Finding IDs and severities are an API**: partners gate
+surface wider than an ordinary library. **Finding IDs and severities are an API**: adopters gate
 CI on them (`exit 2`), chart them, and file tickets against them, so renaming an ID or promoting
 a finding from medium to high silently changes someone's build outcome. **The run JSON is an
 API**: dashboards parse `findings[].status`, `.severity`, `.domain` and the `summary` block. The
@@ -795,7 +795,7 @@ semver contract therefore covers the catalogue as well as the code.
 | **Patch** | Fixing a probe that produced a wrong verdict, documented in the changelog with the before and after; redaction improvements; evidence wording, report layout and styling; performance, error messages, docs |
 
 An ID is never edited in place. It is aliased in `DEPRECATED_IDS`, both IDs resolve to the same
-metadata, and the rename ships in a major — so a partner's dashboard keeps working across the
+metadata, and the rename ships in a major — so an adopter's dashboard keeps working across the
 upgrade rather than silently losing a series.
 
 ## Extending
@@ -812,7 +812,7 @@ npm test        # node --test "test/*.test.mjs"
 
 242 tests cover the safety guards (HTTPS-only, allowlist, per-run and per-suite caps, throttle, write/agent/denial guards, production block), the auth strategies (SigV4 against AWS's published test vector, the SRP group by its own defining property), config resolution and inheritance, declared isolation boundaries and conditional execution, the finding factory and every redaction rule, SARIF and JUnit output, baseline diffing, report construction, HTML escaping, scoring, domain ordering and catalogue integrity.
 
-They are not shipped in the package — a partner installing TRUST should not pay for the test suite — so run them from a clone.
+They are not shipped in the package — an adopter installing TRUST should not pay for the test suite — so run them from a clone.
 
 ---
 

@@ -13,7 +13,7 @@ export function computeScores(allFindings) {
   const domains = new Map();
   for (const f of allFindings) {
     // Prefer what the run recorded. Custom probes register their catalogue entries at run
-    // time; at merge time those entries are gone, so re-deriving would bucket every partner
+    // time; at merge time those entries are gone, so re-deriving would bucket every custom
     // finding under "Other" / "Platform".
     const domain = f.domain || domainForId(f.id);
     if (!domains.has(domain)) domains.set(domain, { pass: 0, fail: 0, warn: 0, skip: 0, totalWeight: 0, passWeight: 0, blockingFail: false });

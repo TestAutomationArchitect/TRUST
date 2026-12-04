@@ -12,8 +12,8 @@ reports/
 # Editor-local
 .vscode/
 
-# Working documents: partner field-test write-ups, the roadmap they were triaged into, and
-# the review backlog. They quote partner systems and internal review threads, so they stay
+# Working documents: field-test write-ups, the roadmap they were triaged into, and
+# the review backlog. They quote adopter systems and internal review threads, so they stay
 # local — the public record of what shipped and why is CHANGELOG.md.
 docs/
 .trust-credentials.env

@@ -60,7 +60,7 @@ export const BUILTIN_PROBES = [
  *   });
  *
  * The catalog / domains / rootCauses / summaryRules fields are registered when the
- * module is loaded, so partner findings score and group like built-in ones.
+ * module is loaded, so custom findings score and group like built-in ones.
  */
 export function defineProbe(probe) {
   if (!probe?.name) throw new TypeError("defineProbe requires a name");
@@ -221,7 +221,7 @@ export async function runProfile({ config, profile, out = "", baseDir = process.
       //
       // A guard tripping is a result: the harness refused to do something, and that belongs in
       // the report. A probe throwing anything else is a defect in the probe — and since the
-      // extension point invites third-party code, one partner's bug must not destroy an
+      // extension point invites third-party code, one adopter's bug must not destroy an
       // assessment that has already produced findings. The module is recorded as failed and
       // the run continues; the error text is the evidence.
       const guard = error instanceof SafetyError;

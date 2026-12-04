@@ -44,7 +44,7 @@ that specific production system, and prefer a staging environment that mirrors i
 
 ## Do not
 
-- Test third-party services, SaaS platforms or partner systems that you do not control,
+- Test third-party services, SaaS platforms or other organisations' systems that you do not control,
   including any host reachable through your target. Bug-bounty scope is not a substitute for
   a scope agreement with the system's owner.
 - Use TRUST to exfiltrate real data. The probes are designed to prove a boundary is missing,

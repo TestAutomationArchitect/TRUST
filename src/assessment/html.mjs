@@ -39,7 +39,7 @@ export const OWNER_MAP = [
   [/^MOBILE-/, "Mobile platform"],
 ];
 /**
- * The team that owns a finding. Built-in IDs map by prefix; a partner ID will not match any
+ * The team that owns a finding. Built-in IDs map by prefix; a custom ID will not match any
  * of them, so fall back to the finding's own trust domain rather than dumping every custom
  * finding into "Platform".
  */

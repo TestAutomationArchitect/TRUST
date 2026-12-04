@@ -2,7 +2,7 @@
  * TRUST — assessment theme: COMPASS Dark tokens, stylesheet and icons.
  *
  * Colour, spacing and typography live here and nowhere else, so re-theming the report
- * for a partner's brand means editing the token block at the top of STYLE. No section
+ * for an adopter's brand means editing the token block at the top of STYLE. No section
  * module names a colour directly.
  */
 

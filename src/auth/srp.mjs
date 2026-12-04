@@ -2,7 +2,7 @@
  * TRUST — Secure Remote Password (SRP), as Cognito's USER_SRP_AUTH flow uses it.
  *
  * SRP exists so a password never crosses the wire, which is exactly why TRUST implements it
- * rather than falling back to USER_PASSWORD_AUTH: the alternative would have every partner
+ * rather than falling back to USER_PASSWORD_AUTH: the alternative would have every adopter
  * enable a plaintext-password grant on their user pool purely to run a security assessment.
  *
  * The maths is RFC 5054 over the 3072-bit MODP group, with Cognito's own key-derivation on

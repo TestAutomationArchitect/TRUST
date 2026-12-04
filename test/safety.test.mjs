@@ -164,7 +164,7 @@ test("a probe module that throws does not cost the run its findings", async () =
   const broken = defineProbe({ name: "broken", profiles: ["mobile"], run: async () => { throw new TypeError("probe author bug"); } });
 
   const result = await runProfile({ config, profile: "mobile", probes: [good, broken] });
-  // The extension point invites third-party code; one partner's defect must not destroy an
+  // The extension point invites third-party code; one adopter's defect must not destroy an
   // assessment that has already produced findings.
   assert.equal(result.findings.find((f) => f.id === "GOOD-1").status, "pass");
   const crash = result.findings.find((f) => f.id === "BROKEN-ABORTED");

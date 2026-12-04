@@ -29,7 +29,7 @@ const REDACTIONS = [
   [/\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g, "[REDACTED_SLACK_TOKEN]"],
   // Correlation data rather than credentials, but an evidence file is shared with people who
   // should not be able to resolve it back to a person or an account. A Cognito identity ID maps
-  // to a real user in the identity pool; an account ID in an ARN is not secret, but partners
+  // to a real user in the identity pool; an account ID in an ARN is not secret, but adopters
   // consistently ask for it not to travel in a document they forward.
   //
   // Deliberately *not* redacted: bare UUIDs. TRUST plants canaries and session identifiers in

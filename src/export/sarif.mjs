@@ -1,7 +1,7 @@
 /**
  * TRUST — SARIF 2.1.0 export.
  *
- * SARIF is what puts findings in a partner's GitHub Security tab, next to CodeQL and everything
+ * SARIF is what puts findings in an adopter's GitHub Security tab, next to CodeQL and everything
  * else, instead of in an HTML file someone has to remember to open. The model already holds
  * what SARIF wants; this is a translation, not an analysis, and it invents nothing.
  *

@@ -179,11 +179,11 @@ test("passing controls never contribute to an attack path", () => {
 });
 
 // ── Custom-probe classification must survive the merge ──────────────
-test("a partner finding keeps its domain when the combined report is built", () => {
+test("a custom finding keeps its domain when the combined report is built", () => {
   // A custom probe's catalogue entries are registered at run time and are gone by merge
   // time. The run JSON carries the classification; the merge must trust it rather than
-  // re-deriving it and bucketing every partner finding under Other/Platform.
-  const partner = finding({
+  // re-deriving it and bucketing every custom finding under Other/Platform.
+  const custom = finding({
     id: "ACME-GQL-CROSS-TENANT",
     title: "Tenant B cannot read Tenant A's records",
     status: "fail",
@@ -194,9 +194,9 @@ test("a partner finding keeps its domain when the combined report is built", () 
     domain: "Authorization",
     category: "Authorization — API",
   });
-  assert.equal(partner.domain, "Authorization", "finding() must carry a probe-supplied domain");
+  assert.equal(custom.domain, "Authorization", "finding() must carry a probe-supplied domain");
 
-  const run = makeRun("authenticated", [partner]);
+  const run = makeRun("authenticated", [custom]);
   assert.equal(run.findings[0].domain, "Authorization", "the run JSON must preserve it");
 
   const model = buildModel(new Map([["authenticated", run]]));
@@ -422,7 +422,7 @@ test("--only narrows to the modules that could produce the control", async () =>
   assert.deepEqual(modulesFor("API-CROSS-USER"), ["api"]);
   assert.deepEqual(modulesFor("WEB-HEADER-"), ["web"]);
   assert.deepEqual(modulesFor("SESSION-LOGOUT"), ["api"]);
-  // A partner ID belongs to no built-in prefix, so nothing is filtered out — narrowing on a
+  // A custom ID belongs to no built-in prefix, so nothing is filtered out — narrowing on a
   // guess would silently skip the module that owns it.
   assert.equal(modulesFor("ACME-SSO-CLOCK-SKEW"), null);
 });
@@ -450,7 +450,7 @@ test("a verbose trace reports the request without its credentials", async () => 
 
 test("remediation groups on the canonical action, not on the sentence", () => {
   // Six header controls carry six different remediation sentences and close with one change to
-  // the edge configuration. Grouping on the sentence groups nothing, which is what a partner
+  // the edge configuration. Grouping on the sentence groups nothing, which is what an adopter
   // reported after 1.6.0.
   const header = (id) =>
     finding({ id, title: id, status: "fail", severity: "medium", evidence: "absent", remediation: `Send the ${id} header.`, fix: "edge-response-headers", category: "Web Hardening", domain: "Infrastructure" });

@@ -3,7 +3,7 @@ name: Publish
 # Publishes to npm using Trusted Publishing: npm exchanges this workflow's OIDC identity
 # for a short-lived credential at publish time. No token is stored anywhere — nothing to
 # leak, nothing to rotate, and no 2FA bypass to justify. Provenance is produced
-# automatically, so a partner can verify the tarball was built by this workflow rather
+# automatically, so an adopter can verify the tarball was built by this workflow rather
 # than uploaded from someone's laptop.
 #
 # One-time setup on npmjs.com → the package → Settings → Trusted Publisher:
@@ -128,7 +128,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') && github.event.inputs.dry_run != 'true'
         run: npm publish --provenance
 
-      # Airgapped partners install the checksummed tarball instead of using a registry.
+      # Airgapped adopters install the checksummed tarball instead of using a registry.
       - name: Attach tarball to the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -147,5 +147,5 @@ jobs:
             echo "- tarball: \`${TARBALL}\` (\`$(cut -d' ' -f1 < "${TARBALL}.sha256")\`)"
             echo "- provenance: attested via GitHub OIDC (trusted publishing, no stored token)"
             echo
-            echo "Partners install with \`npx $(node -p "require('./package.json').name") init --target https://dev.example.com\`"
+            echo "Adopters install with \`npx $(node -p "require('./package.json').name") init --target https://dev.example.com\`"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -63,7 +63,7 @@ export { resolveAuth, acquire, credentialFor, authInit, jwtClaims, signRequest, 
 export { chainGate, statusIndex, activationNote, DEFAULT_CONDITION } from "./chain.mjs";
 
 // ── Integration surface ─────────────────────────────────────────────
-// SARIF puts findings in a partner's security dashboard; JUnit puts them in any CI. A baseline
+// SARIF puts findings in an adopter's security dashboard; JUnit puts them in any CI. A baseline
 // makes the build gate mean "nothing got worse", which is a promise a team can keep while it
 // works through inherited findings.
 export { toSarif } from "./export/sarif.mjs";

@@ -2,7 +2,7 @@
  * Session-lifecycle verdicts.
  *
  * These two controls carry the highest severity in the API suite, and both used to conclude
- * from the *absence* of a rejection. A partner's AppSync answered HTTP 400 because the probe
+ * from the *absence* of a rejection. An adopter's AppSync answered HTTP 400 because the probe
  * sent a GraphQL request with no document, and the probe reported a critical failure — a false
  * alarm on the most serious control in the run. The rule that prevents the whole class: a
  * finding needs positive evidence, and anything else says so.
@@ -77,7 +77,7 @@ test("a malformed-request rejection is not evidence that an expired token was ac
   const h = harness((r) => (r.withExpiredToken ? json({ errors: [{ message: "Invalid request, query can't be null", errorType: "MalformedHttpRequestException" }] }, 400) : null));
   const f = expired(await run(h));
 
-  // The exact case a partner hit: AppSync answered 400 about the request shape, and the probe
+  // The exact case an adopter hit: AppSync answered 400 about the request shape, and the probe
   // called it a critical authentication failure.
   assert.equal(f.status, "warn");
   assert.equal(f.warnKind, "inconclusive");

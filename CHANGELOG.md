@@ -179,7 +179,7 @@ system, and the IdP pack found a missing PKCE challenge.
 
 - **Remediation grouping did not group.** 1.6.0 grouped by remediation *text*, and the six
   security-header controls carry six different sentences while closing with a single change to
-  the edge configuration — so nothing collapsed and the partner correctly reported the feature
+  the edge configuration — so nothing collapsed and the adopter correctly reported the feature
   as absent. Findings now carry a canonical `fix` key; the report groups on that and keeps the
   per-control sentences nested beneath the shared action. Seven rows become one that says
   "closes 7 controls".
@@ -193,7 +193,7 @@ system, and the IdP pack found a missing PKCE challenge.
   `owasp-api-1`…`owasp-api-10`, `authn`, `authz`, `ai`, `injection`, `hardening`, and its trust
   domain. `trust run --tag owasp-api-2` reports only the controls in that group, and
   `trust catalog --tag ai` lists them. Derived rather than stored per control, so one mapping
-  stays in step instead of ninety-seven drifting; `registerTags()` extends it for a partner
+  stays in step instead of ninety-seven drifting; `registerTags()` extends it for a custom
   category.
 - **Setup problems are listed apart from security findings.** A control nobody configured is a
   fact about the run, not about the target, and reading past "config.api.csrf.endpoint is not
@@ -230,7 +230,7 @@ system, and the IdP pack found a missing PKCE challenge.
   surface but is one setting short now appears before the run, naming the control and the key:
   *"API-CSRF — add api.csrf.endpoint"*. Declared isolation boundaries are forecast from their own
   shape — a `record-ownership` spec with no `queryA` cannot discover the record it needs, and a
-  pinned ID goes stale. Four of the partner's five config issues were exactly this, learned
+  pinned ID goes stale. Four of the adopter's five config issues were exactly this, learned
   after a run instead of before one.
 - **IdP warnings say which half they describe.** What a provider *supports* and what an
   application *asks for* are different questions; `IDP-PKCE-SUPPORTED` and `IDP-IMPLICIT-FLOW`
@@ -238,7 +238,7 @@ system, and the IdP pack found a missing PKCE challenge.
 
 ## [1.6.0] — 2026-07-31
 
-Positioning, robustness, report honesty and probe depth, from a second round of partner field
+Positioning, robustness, report honesty and probe depth, from a second round of field
 testing.
 
 ### Added — probe depth
@@ -330,7 +330,7 @@ testing.
 
 - **A probe module that threw destroyed the entire run.** Only `SafetyError` was caught, so any
   other exception discarded every finding already produced and wrote nothing to disk. The
-  extension point invites third-party code, so one partner's defect must not cost an assessment:
+  extension point invites third-party code, so one adopter's defect must not cost an assessment:
   the module is now recorded as crashed, with the error as evidence and remediation that says
   plainly the module's controls are unverified — never a pass.
 - **`trust preflight` failed on the deliberately-expired token fixture.** `api.session.expiredTokenEnv`
@@ -351,7 +351,7 @@ testing.
 
 The adoption release: credentials TRUST acquires rather than expects, authorisation boundaries
 a team declares rather than codes, and findings delivered where CI already looks. Everything
-here comes from partner field testing of 1.0.
+here comes from field testing of 1.0.
 
 A minor version, not a major: every addition is additive, no finding ID moved, and no existing
 verdict changed. A run configured for 1.0.1 produces the same results on 1.5.0.
@@ -374,7 +374,7 @@ Nothing is required. Three things are worth adopting, in this order:
 ### Added
 
 - **SARIF 2.1.0 and JUnit export** (`--sarif`, `--junit` on `run` and `report`). Findings land in
-  a partner's security dashboard and CI test view instead of an HTML file someone has to
+  an adopter's security dashboard and CI test view instead of an HTML file someone has to
   remember to open. Only failures carry a SARIF `level`, since a passing CRITICAL control is
   normal here and must not paint a dashboard red; results are anchored to the config rather than
   to a fabricated source line; each carries a stable fingerprint so a dashboard de-duplicates
@@ -478,15 +478,15 @@ and `trust report` work exactly as before; only the install name moves.
 `@automationarchitect/trust` 1.0.0 was unpublished inside npm's 72-hour window, with no
 dependents.
 
-Plus correctness fixes from partner field testing. No new capability.
+Plus correctness fixes from field testing. No new capability.
 
 ### Fixed
 
 - **The combined report misfiled every custom-probe finding (P0, data integrity).** Runs record
   each finding's domain and category while the probe's catalogue entries are loaded; the merge
-  step then re-derived both from a catalogue that no longer holds partner entries, so custom
+  step then re-derived both from a catalogue that no longer holds custom entries, so custom
   findings were scored and displayed under "Other" / "Platform". 14 call sites in
-  `assessment/model.mjs` and one in `scoring.mjs` now prefer what the run recorded. A partner
+  `assessment/model.mjs` and one in `scoring.mjs` now prefer what the run recorded. An adopter
   running 18 custom probes lost four trust domains' worth of classification to this.
 - **`observed` was not redacted** while `evidence` was. Any probe putting a response fragment
   in that field wrote it to disk unredacted.
@@ -504,7 +504,7 @@ Plus correctness fixes from partner field testing. No new capability.
 - **Root causes were attributed at domain granularity**, so an error-disclosure finding read as
   "browser and transport security hardening is incomplete". Where every failure in a domain
   shares one category, the category's own root cause is used.
-- **Partner findings were assigned to a "Platform" owner** in the remediation plan. The owner
+- **Custom findings were assigned to a "Platform" owner** in the remediation plan. The owner
   now falls back to the finding's trust domain.
 - Score bands implied that a low score means blockers are present; readiness is computed
   independently and a report can sit in the moderate band and still be blocked.
@@ -539,23 +539,23 @@ First distributable release: TRUST is now installable as a package rather than c
 
 - **Library API** (`trust-verify`) — `runProfile()`, `defineProbe()`, `loadConfig()`,
   `validateConfig()`, `finding()`, `writeCombinedReport()` and the catalogue registration
-  helpers, so a partner can embed TRUST in an existing harness instead of shelling out.
+  helpers, so an adopter can embed TRUST in an existing harness instead of shelling out.
 - **`trust init`** — scaffolds `config/<env>.json`, `.env.example`, an example org-specific
   probe and the `.gitignore` entries into a consumer repository.
 - **`trust report`** — replaces `node scripts/combined-report.mjs`, so consumers never reach
   into `node_modules/`.
 - **`trust catalog [--json]`** — lists every test with its category and trust domain; useful
-  for generating partner documentation and for dashboard schemas.
+  for generating custom documentation and for dashboard schemas.
 - **Third-party probes** — `config.probes: ["./trust-probes/mine.mjs"]` loads probe modules
   relative to the config file. A probe may ship its own catalogue entries, domains, root
-  causes and summary rules, so partner findings score and group like built-in ones.
+  causes and summary rules, so custom findings score and group like built-in ones.
 - **`DEPRECATED_IDS` alias map** and `canonicalId()`, so a renamed finding ID keeps
-  resolving for historical reports and partner dashboards.
+  resolving for historical reports and adopter dashboards.
 - **Publish preflight** (`scripts/preflight.mjs`, wired to `prepublishOnly`) — blocks a
   publish that still carries the placeholder scope, has gained a dependency or an install
   script, would ship `.env`/`reports/`/`test/`/keys, or has failing tests.
 - **Provenance publishing** via GitHub Actions OIDC, plus a checksummed tarball on the
-  release for airgapped partners.
+  release for airgapped adopters.
 - **25 new security assertions (42 → 67)**: offline token hygiene (`TOKEN-ALG`, `LIFETIME`,
   `CLAIMS`, `SCOPE`, `FRESHNESS`, `IDENTITY-DISTINCT`, `TENANT-DISTINCT` — no HTTP requests at
   all); input handling / OWASP A03 (`INJECT-REFLECTED-XSS`, `SQL-ERROR`, `TEMPLATE`,
@@ -585,7 +585,7 @@ First distributable release: TRUST is now installable as a package rather than c
   `src/assessment/`: `model.mjs` derives, `theme.mjs` holds every colour and token,
   `client.mjs` the inline script, `html.mjs` the escaping primitives, and one module per
   report section under `sections/`. A new output format can reuse `buildModel()` as-is, and
-  re-theming for a partner's brand means editing one token block.
+  re-theming for an adopter's brand means editing one token block.
 - **Sections are collapsible cards driven by the nav pills.** The report opens as a readable
   index rather than a wall of tables: only the Trust summary is expanded, each collapsed
   header still carries its headline numbers, and a pill opens its section while closing the
